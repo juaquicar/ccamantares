@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es" data-tema="noche">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Constelación Antares · Mapa no oficial del Club Cámara Antares</title>
+<meta name="description" content="Mapa 3D no oficial, ajeno a la Cámara de Comercio de Sevilla, con las 358 empresas del Club Cámara Antares de Sevilla: busca por lo que necesitas, descubre quién tienes cerca y prepara tus visitas.">
+<meta name="theme-color" content="#070b26">
+<meta property="og:title" content="Constelación Antares">
+<meta property="og:description" content="Mapa no oficial: 358 empresas del Club Cámara Antares sobre una Sevilla levantada edificio a edificio. Rust y WebAssembly.">
+<meta property="og:image" content="https://juaquicar.github.io/ccamantares/portada.jpg">
+<meta property="og:url" content="https://juaquicar.github.io/ccamantares/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_ES">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fuentes/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="pkg/antares_web.js">
+<link rel="preload" href="datos/empresas.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="raiz">
+  <canvas id="mapa" tabindex="0" role="application" aria-label="Mapa 3D. Flechas para moverte, más y menos para acercarte. La lista de empresas ofrece lo mismo en texto."></canvas>
+  <div id="rotulos" aria-hidden="true"></div>
+
+  <section id="portada">
+    <p class="nombre"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l2.200 8.800L23 12l-8.800 2.200L12 23l-2.200-8.800L1 12l8.800-2.200z"/></svg>Constelación Antares</p>
+    <h1>El Club, visto desde el cielo de Sevilla</h1>
+    <p class="frase">Cada luz es una empresa del Club Cámara Antares, en su edificio. Di qué necesitas y mira quién puede ayudarte.</p>
+    <button data-a="entrar">Entrar en la ciudad</button>
+    <p id="cifras"></p>
+    <p class="aviso"><b>Web no oficial.</b> Proyecto personal, sin relación con la Cámara de Comercio de Sevilla ni con el Club. Usa los datos públicos de su directorio.</p>
+  </section>
+
+  <main id="panel" data-hoja="0" data-panel="empresas">
+    <div id="asa" aria-hidden="true"></div>
+    <div class="cabeza">
+      <label class="buscador"><span class="sr">Buscar empresa, servicio o localidad</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg>
+        <input id="busca" type="search" placeholder="Abogados, catering, Stratos…" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>
+      <nav id="pestanas" aria-label="Secciones"></nav>
+    </div>
+    <div id="cuerpo">
+      <div id="explora">
+        <h3>Necesito…</h3>
+        <div id="necesito"></div>
+        <div id="familias" aria-label="Actividad"></div>
+        <div id="selectores"></div>
+        <div id="resumen" aria-live="polite"></div>
+        <ul id="lista" class="filas"></ul>
+      </div>
+      <div id="vista"></div>
+    </div>
+    <p id="nooficial"><b>Web no oficial</b>, ajena a la Cámara de Sevilla</p>
+  </main>
+
+  <aside id="ficha" aria-label="Ficha de la empresa" inert></aside>
+  <div id="herramientas" role="toolbar" aria-label="Mapa"></div>
+  <section id="tiempo" aria-label="Año de entrada al Club"></section>
+  <div id="aviso" role="status"></div>
+</div>
+<noscript><p style="padding:2rem;color:#fff">El mapa necesita JavaScript y WebAssembly. El directorio está en <a style="color:#fff" href="https://camaradesevilla.com/club-camara-antares/empresas-adheridas/">la web de la Cámara de Sevilla</a>.</p></noscript>
+<script type="module">import iniciar from './pkg/antares_web.js'; iniciar();</script>
+</body>
+</html>

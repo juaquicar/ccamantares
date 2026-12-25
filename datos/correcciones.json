@@ -1,0 +1,66 @@
+{
+  "andalucia-economica": {
+    "lat": 37.3811407,
+    "lon": -5.9842633
+  },
+  "lamaignere": {
+    "lat": 37.3779833,
+    "lon": -6.0008127
+  },
+  "nomad": {
+    "lat": 37.3736796,
+    "lon": -5.9992584
+  },
+  "normattivo": {
+    "lat": 40.4586452,
+    "lon": -3.6869821
+  },
+  "pkf-attest": {
+    "lat": 37.389075,
+    "lon": -5.9959634
+  },
+  "real-betis": {
+    "lat": 37.3564503,
+    "lon": -5.9809176
+  },
+  "solartree-denewables": {
+    "lat": 37.3553064,
+    "lon": -6.0554756
+  },
+  "stratos-global-solutions": {
+    "lat": 37.37213,
+    "lon": -6.0360024
+  },
+  "swan": {
+    "lat": 37.389196,
+    "lon": -5.9969617
+  },
+  "antea-servicio-prevencion": {
+    "lat": 37.3553064,
+    "lon": -6.0554756
+  },
+  "circet-espana": {
+    "lat": 40.3309314,
+    "lon": -3.5242139
+  },
+  "dantia-tecnologia": {
+    "lat": 37.4172353,
+    "lon": -6.0046134
+  },
+  "decumar": {
+    "lat": 37.3226047,
+    "lon": -6.0290253
+  },
+  "grupo-solitium": {
+    "lat": 37.3527991,
+    "lon": -6.0636559
+  },
+  "linde-material-handling-iberica": {
+    "lat": 37.3801843,
+    "lon": -5.9305765
+  },
+  "rcd": {
+    "lat": 37.39131,
+    "lon": -6.01029
+  }
+}

@@ -1,0 +1,11 @@
+[package]
+name = "antares-nucleo"
+description = "Modelo, buscador, afinidad, rutas y formato binario del mapa. Sin navegador: se prueba en nativo."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
