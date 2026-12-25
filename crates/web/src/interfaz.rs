@@ -193,14 +193,8 @@ pub fn ficha(a: &mut App) {
     }
     h += &format!("<h2>{}</h2><p class='sector'>{}{}</p>", esc(&e.nombre), esc(&e.sector),
         if e.colaboradora { format!(" <i class='col'>{}</i>", antares_nucleo::exportar::vinculo(e)) } else { String::new() });
-    if let Some(d) = e.desde {
-        let n = a.anios.1.saturating_sub(d);
-        let orden = a.dir.empresas.iter().filter(|x| x.desde.is_some_and(|y| y < d)).count();
-        h += &format!("<p class='desde'><b>{d}</b><span>{}{}</span></p>", match n {
-            0 => "Recién llegada al Club".to_string(),
-            1 => "Un año en el Club".to_string(),
-            _ => format!("{n} años en el Club"),
-        }, if orden < 30 { ", de las veteranas" } else { "" });
+    if let Some(m) = e.alta_legible() {
+        h += &format!("<p class='desde'><b>{}</b><span>En el directorio desde {m}</span></p>", e.anio_alta().unwrap_or(0));
     }
     h += "</header>";
     let en_ruta = a.ruta.contains(&i);
@@ -241,6 +235,7 @@ pub fn ficha(a: &mut App) {
     dato("Trabaja con", e.clientes.join(", "));
     dato("Ámbito", e.ambito.join(", "));
     dato("Modalidad", e.modalidad.clone());
+    dato("Constituida en", e.desde.map(|d| d.to_string()).unwrap_or_default());
     dato("Tipo de socio", e.tipos.join(", "));
     dato("CIF", e.cif.clone());
     h += "</dl></section>";
@@ -280,7 +275,7 @@ pub fn tiempo(a: &App) {
     let base = a.encontradas();
     let (mut sin, mut acum) = (0, 0);
     for &i in base.iter().filter(|&&i| a.pasa(i, "hasta")) {
-        match a.e(i).desde {
+        match a.e(i).anio_alta() {
             Some(y) => {
                 if let Some(t) = tot.get_mut(&y) {
                     t.0 += 1;
@@ -295,11 +290,11 @@ pub fn tiempo(a: &App) {
         let on = a.f.hasta.is_none_or(|h| *y <= h);
         format!("<button data-a='anio' data-v='{y}' class='{}{}' style='--h:{:.1}%' aria-label='{y}: {}' title='{y}: {}'><i></i>{}</button>", if on { "on" } else { "" },
             if a.f.hasta == Some(*y) { " es" } else { "" }, t.0 as f64 / max as f64 * 100.0, plural(t.0, "alta", "altas"), plural(t.0, "alta", "altas"),
-            if y % 5 == 0 || *y == a1 && a1 % 5 > 2 { format!("<span>{y}</span>") } else { String::new() })
+            if a1 - a0 < 15 || y % 5 == 0 { format!("<span>{y}</span>") } else { String::new() })
     }).collect();
     let rot = match a.f.hasta {
-        Some(h) => format!("<b>{h}</b><span>{} de las actuales ya estaban</span>", plural(acum, "socia", "socias")),
-        None => format!("<b>{a0}–{a1}</b><span>año de entrada al Club{}</span>", if sin > 0 { format!("; {sin} sin fecha") } else { String::new() }),
+        Some(h) => format!("<b>{h}</b><span>{} de las actuales ya tenían ficha</span>", plural(acum, "empresa", "empresas")),
+        None => format!("<b>{a0}–{a1}</b><span>alta en el directorio{}</span>", if sin > 0 { format!("; {sin} sin fecha") } else { String::new() }),
     };
     pon("tiempo", &format!("<button class='play' data-a='play' aria-label='{}'>{}</button><div class='rot'>{rot}</div><div class='barras'>{barras}</div>{}",
         if a.reproduce.is_some() { "Parar" } else { "Reproducir la cronología" }, icono(if a.reproduce.is_some() { "pausa" } else { "play" }),
@@ -348,13 +343,17 @@ pub fn club(a: &App) {
     };
     let sev = es.iter().filter(|e| e.provincia == "Sevilla" || e.localidad == "Sevilla").count();
     let cerca = es.iter().filter(|e| distancia(CLUB.0, CLUB.1, e.lat, e.lon) < 5000.0).count();
-    let fechas: Vec<u16> = es.iter().filter_map(|e| e.desde).collect();
-    let dec = fechas.iter().filter(|&&d| d + 10 <= a.anios.1).count();
+    let nuevas = es.iter().filter(|e| e.anio_alta() == Some(a.anios.1)).count();
+    let rotulo = format!("con ficha nueva en {}", a.anios.1);
     let mut h = String::from("<h2>El Club en cifras</h2><div class='kpi'>");
-    for (n, t) in [(es.iter().filter(|e| e.adherida).count(), "empresas adheridas"), (es.iter().filter(|e| e.colaboradora).count(), "empresas colaboradoras"), (sev, "con sede en Sevilla y su provincia"), (cerca, "a menos de 5 km de Torre Sevilla"), (dec, "con diez años o más en el Club")] {
+    for (n, t) in [(es.iter().filter(|e| e.adherida).count(), "empresas adheridas"), (es.iter().filter(|e| e.colaboradora).count(), "empresas colaboradoras"), (sev, "con sede en Sevilla y su provincia"), (cerca, "a menos de 5 km de Torre Sevilla"), (nuevas, rotulo.as_str())] {
         h += &format!("<p><b>{n}</b>{t}</p>");
     }
-    h += "</div><h3>En qué ayudan</h3>";
+    let mut ult: Vec<usize> = (0..es.len()).collect();
+    ult.sort_by(|&x, &y| es[y].alta.cmp(&es[x].alta).then(x.cmp(&y)));
+    h += "</div><h3>Últimas en llegar al directorio</h3><ul class='filas'>";
+    h += &ult.iter().take(6).map(|&i| fila(a, i, &format!("{} · {}", es[i].alta_legible().unwrap_or_default(), esc(&es[i].localidad)))).collect::<String>();
+    h += "</ul><h3>En qué ayudan</h3>";
     h += &barras(&cuenta(&|i| es[i].necesidades.clone()), "nec", 12);
     h += "<h3>A qué se dedican</h3>";
     h += &barras(&cuenta(&|i| es[i].categorias.clone()), "cat", 18);
@@ -363,10 +362,10 @@ pub fn club(a: &App) {
     h += &format!("<h3>Sedes de referencia</h3><div class='chips'><button data-a='lugar' data-v='{},{}'>Club: Torre Sevilla</button><button data-a='lugar' data-v='37.383902,-5.992800'>Cámara: plaza de la Contratación, 8</button></div>", CLUB.0, CLUB.1);
     h += &format!("<h3>Llévate los datos</h3><p>Se descarga lo que tengas filtrado ahora: {}.</p><div class='acciones'><button data-a='csv'>Excel (CSV)</button><button data-a='geojson'>QGIS (GeoJSON)</button></div>", plural(a.visibles.len(), "empresa", "empresas"));
     h += &format!("<h3>Web no oficial</h3><p>Proyecto personal e independiente de Juanma Quijada. No pertenece a la Cámara de Comercio de Sevilla ni al Club Cámara Antares, que no lo han encargado ni revisado. Los datos salen de su directorio público de <a href='{}' target='_blank' rel='noopener noreferrer'>adheridas</a> y <a href='{}' target='_blank' rel='noopener noreferrer'>colaboradoras</a>, consultado el {}. Marcas y logotipos son de sus dueños.</p>
-      <p>El año de entrada es el «Desde» que publica cada ficha, y lo interpretamos como fecha de adhesión. {} fichas no lo traen. La posición es la del directorio, con varias corregidas a mano; puede fallar en polígonos y carreteras.</p>
+      <p>La Cámara no publica cuándo entró cada empresa en el Club. La cronología usa el día en que se publicó su ficha, que es una aproximación: 43 se cargaron de golpe el 26/01/2016 y las bajas no constan. El «Desde» del directorio se muestra como año de constitución. La posición es la del directorio, con varias corregidas a mano; puede fallar en polígonos y carreteras.</p>
       <p>Edificios: Dirección General del Catastro (altura estimada por plantas) y OpenStreetMap. Calles, agua y parques: © colaboradores de OpenStreetMap, ODbL. Límites: Natural Earth.</p>
       <p>Sin cookies ni analítica. Tu ubicación, si la das, no sale del navegador. Al abrir una ficha, el logotipo se carga desde la web de la Cámara.</p>
       <p>Hecho en Rust y WebAssembly. <a href='https://github.com/juaquicar/ccamantares' target='_blank' rel='noopener noreferrer'>Código en GitHub</a>, licencia AGPL-3.0. ¿Un dato mal? <a href='https://github.com/juaquicar/ccamantares/issues' target='_blank' rel='noopener noreferrer'>Avisa aquí</a>.</p>",
-      esc(&a.dir.fuente), esc(&a.dir.fuente_colaboradoras), a.dir.capturado.split('-').rev().collect::<Vec<_>>().join("/"), es.len() - fechas.len());
+      esc(&a.dir.fuente), esc(&a.dir.fuente_colaboradoras), a.dir.capturado.split('-').rev().collect::<Vec<_>>().join("/"));
     pon("vista", &h);
 }

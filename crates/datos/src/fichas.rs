@@ -99,6 +99,7 @@ pub fn interpretar(slug: &str, html: &str) -> Empresa {
         let p = primero(&h, ".cca-fc-prose p");
         e.resumen = p.chars().take(280).collect::<String>() + if p.chars().count() > 280 { "…" } else { "" };
     }
+    e.alta = html.split("\"datePublished\":\"").nth(1).and_then(|s| s.get(..10)).filter(|s| s.bytes().all(|b| b.is_ascii_digit() || b == b'-')).unwrap_or("").into();
     e.desde = anio(&primero(&h, ".cca-fc-fundacion"));
     let lugar = h.select(&sel(".cca-fc-hero-meta span")).nth(1).map(texto).unwrap_or_default();
     let mut l = lugar.split('·').map(titulo);
@@ -289,13 +290,14 @@ mod tests {
     }
     #[test]
     fn ficha() {
-        let e = interpretar("x", r#"<h1 class="cca-fc-title">Uno &amp; Dos</h1><p class="cca-fc-fundacion">Desde 2001</p>
+        let e = interpretar("x", r#"<script>{"datePublished":"2026-12-15T09:00:00+00:00"}</script><h1 class="cca-fc-title">Uno &amp; Dos</h1><p class="cca-fc-fundacion">Desde 2001</p>
           <div class="cca-fc-hero-meta"><span>S</span><span>SEVILLA · Sevilla</span></div>
           <div class="cca-fc-tags--need"><a>Reducir costes<span aria-hidden="true">↗</span></a></div>
           <div class="cca-fc-detail"><span class="cca-fc-detail-label">CIF</span><span>12345678Z</span></div>
           <div class="cca-fc-detail"><span class="cca-fc-detail-label">Sector</span><span>Energía</span></div>
           <div class="cca-fc-map-frame"><iframe src="https://maps.google.com/maps?q=37.4%2C-5.9&amp;t=m"></iframe></div>"#);
         assert_eq!((e.nombre.as_str(), e.desde, e.localidad.as_str()), ("Uno & Dos", Some(2001), "Sevilla"));
+        assert_eq!(e.alta, "2026-12-15");
         assert_eq!(e.necesidades, ["Reducir costes"]);
         assert_eq!(e.cif, "", "un DNI no se recoge");
         assert_eq!((e.lat, e.lon, e.sector.as_str()), (37.4, -5.9, "Energía"));

@@ -18,9 +18,12 @@ pub struct Empresa {
     pub direccion: String,
     pub lat: f64,
     pub lon: f64,
-    /// Año que la ficha publica como «Desde AAAA». `None` si falta o es una errata.
+    /// «Desde AAAA» de la ficha: año de constitución de la empresa, no de entrada al Club.
+    /// `None` si falta o es una errata.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub desde: Option<u16>,
+    /// Día en que se publicó la ficha (AAAA-MM-DD): la mejor pista pública de la incorporación.
+    pub alta: String,
     pub tipos: Vec<String>,
     pub resumen: String,
     pub categorias: Vec<String>,
@@ -46,6 +49,25 @@ pub struct Empresa {
     /// Empresas a pocos metros comparten grupo: un solo haz en el mapa.
     pub grupo: u16,
 }
+
+impl Empresa {
+    pub fn anio_alta(&self) -> Option<u16> {
+        self.alta.get(..4)?.parse().ok()
+    }
+    /// «diciembre de 2026». Las de la carga inicial del directorio no dicen cuándo entraron.
+    pub fn alta_legible(&self) -> Option<String> {
+        const M: [&str; 12] = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+        let a = self.anio_alta()?;
+        if self.alta.as_str() <= CARGA_INICIAL {
+            return Some("enero de 2016 o antes".into());
+        }
+        let m: usize = self.alta.get(5..7)?.parse().ok()?;
+        Some(format!("{} de {a}", M.get(m.wrapping_sub(1))?))
+    }
+}
+
+/// Ese día se publicaron 43 fichas de golpe.
+pub const CARGA_INICIAL: &str = "2016-01-26";
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct Directorio {
@@ -96,6 +118,14 @@ pub fn familia(sector: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn altas() {
+        let e = |s: &str| Empresa { alta: s.into(), ..Default::default() };
+        assert_eq!(e("2026-12-15").alta_legible().unwrap(), "diciembre de 2026");
+        assert_eq!(e("2016-01-26").alta_legible().unwrap(), "enero de 2016 o antes");
+        assert_eq!(e("").alta_legible(), None);
+        assert_eq!(e("2026-12-15").anio_alta(), Some(2026));
+    }
     #[test]
     fn familias() {
         assert_eq!(familia("Tecnología e Información"), 1);

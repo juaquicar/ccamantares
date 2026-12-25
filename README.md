@@ -20,7 +20,7 @@ Las 380 empresas del Club Cámara Antares (358 adheridas y 24 colaboradoras; dos
 | «Voy a visitar a varias» | *Visitas* ordena las paradas y abre el recorrido en Google Maps |
 | «¿Con quién me conviene hablar?» | Cada ficha propone socias cercanas que cubren lo que esa empresa no ofrece, y otras parecidas |
 | «¿Dónde se concentra el Club?» | El mapa de densidad levanta columnas hexagonales que se afinan al acercarse |
-| «¿Cómo ha crecido?» | La cronología enciende las empresas según su año de entrada |
+| «¿Cómo ha crecido?» | La cronología enciende las empresas según el año en que apareció su ficha, y *El Club* lista las últimas en llegar |
 | Pantalla en una sala o un evento | El modo pantalla recorre las empresas sin parar |
 | Llevarse los datos | Lo filtrado se descarga en CSV o GeoJSON |
 
@@ -33,7 +33,8 @@ Cualquier vista se comparte con su enlace: `#empresa=…`, `#listado=colaborador
 | Dato | Origen | Ten en cuenta |
 |---|---|---|
 | Empresas | Directorio público: [adheridas](https://camaradesevilla.com/club-camara-antares/empresas-adheridas/) y [colaboradoras](https://camaradesevilla.com/club-camara-antares/empresas-colaboradoras/) | Foto fija del 25/12/2026 |
-| Año de entrada | El «Desde AAAA» de cada ficha | La web no aclara qué es; **lo interpretamos como año de adhesión**. 69 fichas no traen un año válido |
+| Alta | Fecha de publicación de cada ficha | **Aproximada**: la Cámara no publica la fecha de adhesión. 43 fichas se cargaron de golpe el 26/01/2016 y las bajas no constan |
+| Año de constitución | El «Desde AAAA» de cada ficha | 69 no traen un año válido |
 | Posición | La del directorio | 20 completadas o corregidas en [`datos/correcciones.json`](datos/correcciones.json), algunas solo a nivel de calle |
 | Edificios | Catastro INSPIRE (OSM donde no llega) | La altura se estima por plantas |
 | Calles, agua, parques | © colaboradores de OpenStreetMap, ODbL | |

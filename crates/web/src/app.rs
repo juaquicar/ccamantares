@@ -210,7 +210,7 @@ pub async fn arrancar() -> Result<(), String> {
         }
         g.miembros.push(i);
     }
-    let anios = dir.empresas.iter().filter_map(|e| e.desde).fold((9999, 0), |a: (u16, u16), d| (a.0.min(d), a.1.max(d)));
+    let anios = dir.empresas.iter().filter_map(|e| e.anio_alta()).fold((9999, 0), |a: (u16, u16), d| (a.0.min(d), a.1.max(d)));
     let calma = consulta("(prefers-reduced-motion: reduce)");
     let t = ahora();
     let mut a = App {
@@ -308,7 +308,7 @@ impl App {
             && (salvo == "clase" || match f.clase.as_str() { "adheridas" => e.adherida, "colaboradoras" => e.colaboradora, _ => true })
             && (!f.oferta || e.oferta.is_some())
             && f.grupo.is_none_or(|g| e.grupo as usize == g)
-            && (salvo == "hasta" || f.hasta.is_none_or(|h| e.desde.is_some_and(|d| d <= h)))
+            && (salvo == "hasta" || f.hasta.is_none_or(|h| e.anio_alta().is_some_and(|d| d <= h)))
     }
 
     pub fn encontradas(&self) -> Vec<usize> {
@@ -615,7 +615,7 @@ impl App {
                 self.f.hasta = None;
             } else {
                 self.f.hasta = Some(a);
-                self.reproduce = Some(s.max(ahora - 100.0) + 620.0);
+                self.reproduce = Some(s.max(ahora - 100.0) + 1100.0);
             }
             self.filtrar();
         }
@@ -798,7 +798,7 @@ impl App {
                 ondas.extend([(x - self.cam.x) as f32, (y - self.cam.y) as f32, 0.0, (px * 120.0).max(40.0) as f32, c[0], c[1], c[2], alfa as f32, 0.0, 0.0]);
             }
             if let Some(h) = empuje {
-                if self.grupos[i].miembros.iter().any(|&m| self.e(m).desde == Some(h)) {
+                if self.grupos[i].miembros.iter().any(|&m| self.e(m).anio_alta() == Some(h)) {
                     ondas.extend([(x - self.cam.x) as f32, (y - self.cam.y) as f32, 0.0, (px * 90.0) as f32, 1.0, 0.85, 0.5, alfa as f32, 0.0, 0.0]);
                 }
             }
