@@ -44,7 +44,7 @@ fn plural(n: usize, a: &str, b: &str) -> String {
 pub fn montar(a: &mut App) {
     let n = a.dir.empresas.len();
     let loc = a.dir.empresas.iter().map(|e| e.localidad.as_str()).collect::<std::collections::HashSet<_>>().len();
-    pon("cifras", &format!("<b>{n}</b> empresas <b>{loc}</b> localidades <b>404.000</b> volúmenes del Catastro"));
+    pon("cifras", &format!("<b>{n}</b> empresas <b>{loc}</b> localidades <b>418.000</b> volúmenes del Catastro"));
     herramientas(a);
     pestanas(a);
     abrir(a, Panel::Empresas);
@@ -121,6 +121,9 @@ fn opciones(a: &App, clave: &str, actual: &str, todas: &str, de: impl Fn(usize) 
 pub fn lista(a: &mut App) {
     atributo("explora", "data-q", if a.f.q.trim().is_empty() && a.f.grupo.is_none() { "" } else { "si" });
     let base = a.encontradas();
+    let nc = |c: &str| base.iter().filter(|&&i| a.pasa(i, "clase") && match c { "adheridas" => a.e(i).adherida, "colaboradoras" => a.e(i).colaboradora, _ => true }).count();
+    pon("clases", &[("", "Todas"), ("adheridas", "Adheridas"), ("colaboradoras", "Colaboradoras")].iter()
+        .map(|(c, t)| format!("<button data-a='clase' data-v='{c}' aria-pressed='{}'>{t} <small>{}</small></button>", a.f.clase == *c, nc(c))).collect::<String>());
     // «Necesito…»: el caso de uso principal, con cuántas empresas responden a cada necesidad.
     let mut nec: BTreeMap<&str, usize> = BTreeMap::new();
     for &i in base.iter().filter(|&&i| a.pasa(i, "nec")) {
@@ -173,7 +176,7 @@ fn fila(a: &App, i: usize, nota: &str) -> String {
     let e = a.e(i);
     let km = a.yo.map(|(x, y)| format!("<em>{}</em>", legible(distancia(x, y, e.lat, e.lon)))).unwrap_or_default();
     let sub = if nota.is_empty() { format!("{} · {}", esc(&e.localidad), esc(&e.sector)) } else { nota.to_string() };
-    format!("<li><button data-a='ver' data-v='{i}' style='--c:{}'><b>{}</b><span>{sub}</span>{km}</button></li>", color(a.fam[i]), esc(&e.nombre))
+    format!("<li><button data-a='ver' data-v='{i}' style='--c:{}'><b>{} {}</b><span>{sub}</span>{km}</button></li>", color(a.fam[i]), esc(&e.nombre), if e.colaboradora { "<i class='col'>Colaboradora</i>" } else { "" })
 }
 
 pub fn ficha(a: &mut App) {
@@ -188,7 +191,8 @@ pub fn ficha(a: &mut App) {
     if !e.logo.is_empty() {
         h += &format!("<img src=\"{}\" alt='' referrerpolicy='no-referrer' loading='lazy'>", esc(&e.logo));
     }
-    h += &format!("<h2>{}</h2><p class='sector'>{}</p>", esc(&e.nombre), esc(&e.sector));
+    h += &format!("<h2>{}</h2><p class='sector'>{}{}</p>", esc(&e.nombre), esc(&e.sector),
+        if e.colaboradora { format!(" <i class='col'>{}</i>", antares_nucleo::exportar::vinculo(e)) } else { String::new() });
     if let Some(d) = e.desde {
         let n = a.anios.1.saturating_sub(d);
         let orden = a.dir.empresas.iter().filter(|x| x.desde.is_some_and(|y| y < d)).count();
@@ -229,6 +233,9 @@ pub fn ficha(a: &mut App) {
     };
     dato("Dirección", e.direccion.clone());
     dato("Localidad", if e.provincia.is_empty() || e.provincia == e.localidad { e.localidad.clone() } else { format!("{} ({})", e.localidad, e.provincia) });
+    if e.aprox {
+        dato("Posición", "Aproximada: el directorio no indica la calle".into());
+    }
     let km = distancia(CLUB.0, CLUB.1, e.lat, e.lon);
     dato("Hasta el Club", if km < 60.0 { "En la propia Torre Sevilla".into() } else { format!("{} en línea recta", legible(km)) });
     dato("Trabaja con", e.clientes.join(", "));
@@ -344,7 +351,7 @@ pub fn club(a: &App) {
     let fechas: Vec<u16> = es.iter().filter_map(|e| e.desde).collect();
     let dec = fechas.iter().filter(|&&d| d + 10 <= a.anios.1).count();
     let mut h = String::from("<h2>El Club en cifras</h2><div class='kpi'>");
-    for (n, t) in [(es.len(), "empresas adheridas"), (sev, "con sede en Sevilla y su provincia"), (cerca, "a menos de 5 km de Torre Sevilla"), (dec, "con diez años o más en el Club")] {
+    for (n, t) in [(es.iter().filter(|e| e.adherida).count(), "empresas adheridas"), (es.iter().filter(|e| e.colaboradora).count(), "empresas colaboradoras"), (sev, "con sede en Sevilla y su provincia"), (cerca, "a menos de 5 km de Torre Sevilla"), (dec, "con diez años o más en el Club")] {
         h += &format!("<p><b>{n}</b>{t}</p>");
     }
     h += "</div><h3>En qué ayudan</h3>";
@@ -355,11 +362,11 @@ pub fn club(a: &App) {
     h += &barras(&cuenta(&|i| vec![es[i].localidad.clone()]), "loc", 10);
     h += &format!("<h3>Sedes de referencia</h3><div class='chips'><button data-a='lugar' data-v='{},{}'>Club: Torre Sevilla</button><button data-a='lugar' data-v='37.383902,-5.992800'>Cámara: plaza de la Contratación, 8</button></div>", CLUB.0, CLUB.1);
     h += &format!("<h3>Llévate los datos</h3><p>Se descarga lo que tengas filtrado ahora: {}.</p><div class='acciones'><button data-a='csv'>Excel (CSV)</button><button data-a='geojson'>QGIS (GeoJSON)</button></div>", plural(a.visibles.len(), "empresa", "empresas"));
-    h += &format!("<h3>Web no oficial</h3><p>Proyecto personal e independiente de Juanma Quijada. No pertenece a la Cámara de Comercio de Sevilla ni al Club Cámara Antares, que no lo han encargado ni revisado. Los datos salen de su <a href='{}' target='_blank' rel='noopener noreferrer'>directorio público</a>, consultado el {}. Marcas y logotipos son de sus dueños.</p>
+    h += &format!("<h3>Web no oficial</h3><p>Proyecto personal e independiente de Juanma Quijada. No pertenece a la Cámara de Comercio de Sevilla ni al Club Cámara Antares, que no lo han encargado ni revisado. Los datos salen de su directorio público de <a href='{}' target='_blank' rel='noopener noreferrer'>adheridas</a> y <a href='{}' target='_blank' rel='noopener noreferrer'>colaboradoras</a>, consultado el {}. Marcas y logotipos son de sus dueños.</p>
       <p>El año de entrada es el «Desde» que publica cada ficha, y lo interpretamos como fecha de adhesión. {} fichas no lo traen. La posición es la del directorio, con varias corregidas a mano; puede fallar en polígonos y carreteras.</p>
       <p>Edificios: Dirección General del Catastro (altura estimada por plantas) y OpenStreetMap. Calles, agua y parques: © colaboradores de OpenStreetMap, ODbL. Límites: Natural Earth.</p>
       <p>Sin cookies ni analítica. Tu ubicación, si la das, no sale del navegador. Al abrir una ficha, el logotipo se carga desde la web de la Cámara.</p>
       <p>Hecho en Rust y WebAssembly. <a href='https://github.com/juaquicar/ccamantares' target='_blank' rel='noopener noreferrer'>Código en GitHub</a>, licencia AGPL-3.0. ¿Un dato mal? <a href='https://github.com/juaquicar/ccamantares/issues' target='_blank' rel='noopener noreferrer'>Avisa aquí</a>.</p>",
-      esc(&a.dir.fuente), a.dir.capturado.split('-').rev().collect::<Vec<_>>().join("/"), es.len() - fechas.len());
+      esc(&a.dir.fuente), esc(&a.dir.fuente_colaboradoras), a.dir.capturado.split('-').rev().collect::<Vec<_>>().join("/"), es.len() - fechas.len());
     pon("vista", &h);
 }

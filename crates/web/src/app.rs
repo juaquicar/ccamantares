@@ -49,6 +49,8 @@ pub struct Filtro {
     pub cat: String,
     pub amb: String,
     pub oferta: bool,
+    /// "", "adheridas" o "colaboradoras": los dos listados del Club.
+    pub clase: String,
     pub hasta: Option<u16>,
     /// Punto de reunión del edificio elegido: solo las de ese grupo.
     pub grupo: Option<usize>,
@@ -303,6 +305,7 @@ impl App {
             && (salvo == "loc" || f.loc.is_empty() || e.localidad == f.loc)
             && (salvo == "cat" || f.cat.is_empty() || e.categorias.contains(&f.cat))
             && (salvo == "amb" || f.amb.is_empty() || e.ambito.contains(&f.amb))
+            && (salvo == "clase" || match f.clase.as_str() { "adheridas" => e.adherida, "colaboradoras" => e.colaboradora, _ => true })
             && (!f.oferta || e.oferta.is_some())
             && f.grupo.is_none_or(|g| e.grupo as usize == g)
             && (salvo == "hasta" || f.hasta.is_none_or(|h| e.desde.is_some_and(|d| d <= h)))
@@ -421,6 +424,7 @@ impl App {
             }
         };
         mete("empresa", self.sel.map_or("", |i| &self.dir.empresas[i].slug));
+        mete("listado", &self.f.clase);
         mete("busca", self.f.q.trim());
         mete("necesito", &self.f.nec);
         mete("localidad", &self.f.loc);
@@ -446,6 +450,7 @@ impl App {
                     }
                     self.f.q = v;
                 }
+                "listado" if v == "adheridas" || v == "colaboradoras" => self.f.clase = v,
                 "necesito" => self.f.nec = v,
                 "localidad" => self.f.loc = v,
                 "categoria" => self.f.cat = v,

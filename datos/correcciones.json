@@ -62,5 +62,23 @@
   "rcd": {
     "lat": 37.39131,
     "lon": -6.01029
+  },
+  "atelan": {
+    "lat": 37.3511278,
+    "lon": -6.1391221
+  },
+  "garantia": {
+    "lat": 37.3876,
+    "lon": -5.9948
+  },
+  "audipublic": {
+    "lat": 37.3805234,
+    "lon": -6.0281244,
+    "direccion": "Calle Judería, 2, Edificio Vega 2, Parque Empresarial Vega del Rey, 41900 Camas"
+  },
+  "acquajet": {
+    "lat": 37.37213,
+    "lon": -6.0360024,
+    "direccion": "Edificio Centris II, Glorieta Aníbal González, 41940 Tomares"
   }
 }

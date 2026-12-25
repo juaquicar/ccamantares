@@ -3,9 +3,10 @@ use antares_nucleo::geo::distancia;
 use antares_nucleo::modelo::{Directorio, Empresa, Enlace};
 use antares_nucleo::texto::normalizar;
 use scraper::{ElementRef, Html, Selector};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub const LISTADO: &str = "https://camaradesevilla.com/club-camara-antares/empresas-adheridas/";
+pub const COLABORADORAS: &str = "https://camaradesevilla.com/club-camara-antares/empresas-colaboradoras/";
 
 fn sel(s: &str) -> Selector {
     Selector::parse(s).expect("selector")
@@ -48,7 +49,9 @@ fn unifica(s: &str) -> Vec<String> {
 /// Solo http(s): la dirección acaba en un enlace de la página.
 fn url_segura(u: &str) -> String {
     let u = u.trim();
-    if (u.starts_with("https://") || u.starts_with("http://")) && !u.contains(['"', '<', '>', ' ']) {
+    // Alguna ficha trae una dirección postal en el campo de la web.
+    let sitio = u.split("//").nth(1).unwrap_or("").split('/').next().unwrap_or("");
+    if (u.starts_with("https://") || u.starts_with("http://")) && sitio.contains('.') && !sitio.contains(['%', ',']) && !u.contains(['"', '<', '>', ' ']) {
         u.to_string()
     } else {
         String::new()
@@ -121,7 +124,8 @@ pub fn interpretar(slug: &str, html: &str) -> Empresa {
         let v = d.children().filter_map(ElementRef::wrap).nth(1);
         let t = v.map(texto).unwrap_or_default();
         match k.as_str() {
-            "Sector" => e.sector = t,
+            // «Actividad Principal» es el rótulo del campo vacío.
+            "Sector" => e.sector = if t == "Actividad Principal" { "Sector sin indicar".into() } else { t },
             "Trabajamos con" => e.clientes = unifica(&t),
             "Ámbito de actuación" => e.ambito = unifica(&t),
             "Modalidad" => e.modalidad = t,
@@ -163,26 +167,30 @@ fn agrupar(es: &mut [Empresa]) {
     }
 }
 
-pub fn ejecutar() -> Res<()> {
-    // El listado manda: si no está en caché o se pide fresco (ANTARES_FRESCO=1), se vuelve a bajar todo.
-    let fresco = std::env::var("ANTARES_FRESCO").is_ok();
-    let listado = if fresco {
-        let b = bajar(LISTADO, None)?;
-        std::fs::write(cache("listado.html"), &b)?;
+fn listado(fichero: &str, url: &str, fresco: bool, minimo: usize) -> Res<BTreeSet<String>> {
+    let b = if fresco {
+        let b = bajar(url, None)?;
+        std::fs::write(cache(fichero), &b)?;
         b
     } else {
-        con_cache("listado.html", LISTADO, None)?
+        con_cache(fichero, url, None)?
     };
-    let h = Html::parse_document(&String::from_utf8_lossy(&listado));
-    let mut slugs: Vec<String> = h
+    let s: BTreeSet<String> = Html::parse_document(&String::from_utf8_lossy(&b))
         .select(&sel("#empresasclub-table tbody tr td:first-child a"))
         .filter_map(|a| a.value().attr("href")?.trim_end_matches('/').rsplit('/').next().map(String::from))
         .collect();
-    slugs.sort();
-    slugs.dedup();
-    if slugs.len() < 100 {
-        return Err(format!("el listado solo trae {} empresas: ¿ha cambiado la página?", slugs.len()).into());
+    if s.len() < minimo {
+        return Err(format!("{url} solo trae {} empresas: ¿ha cambiado la página?", s.len()).into());
     }
+    Ok(s)
+}
+
+pub fn ejecutar() -> Res<()> {
+    // El listado manda: si no está en caché o se pide fresco (ANTARES_FRESCO=1), se vuelve a bajar todo.
+    let fresco = std::env::var("ANTARES_FRESCO").is_ok();
+    let adheridas = listado("listado.html", LISTADO, fresco, 100)?;
+    let colaboradoras = listado("colaboradoras.html", COLABORADORAS, fresco, 5)?;
+    let slugs: Vec<String> = adheridas.union(&colaboradoras).cloned().collect();
     let hechas = std::sync::Mutex::new(Vec::new());
     en_paralelo(4, &slugs, |s| {
         let f = format!("fichas/{s}.html");
@@ -201,11 +209,19 @@ pub fn ejecutar() -> Res<()> {
     struct Arreglo {
         lat: f64,
         lon: f64,
+        #[serde(default)]
+        aprox: bool,
+        direccion: Option<String>,
     }
     let arreglos: HashMap<String, Arreglo> = serde_json::from_slice(&std::fs::read("datos/correcciones.json")?)?;
     for e in &mut es {
+        e.adherida = adheridas.contains(&e.slug);
+        e.colaboradora = colaboradoras.contains(&e.slug);
         if let Some(a) = arreglos.get(&e.slug) {
-            (e.lat, e.lon) = (a.lat, a.lon);
+            (e.lat, e.lon, e.aprox) = (a.lat, a.lon, a.aprox);
+            if let Some(d) = &a.direccion {
+                e.direccion = d.clone();
+            }
         }
     }
     // Control: una sede lejos de la mediana de su localidad suele ser una coordenada equivocada.
@@ -234,10 +250,11 @@ pub fn ejecutar() -> Res<()> {
     es.retain(|e| e.lat != 0.0);
     agrupar(&mut es);
     let hoy = std::fs::metadata(cache("listado.html"))?.modified()?.duration_since(std::time::UNIX_EPOCH)?.as_secs() / 86400;
-    let d = Directorio { fuente: LISTADO.into(), capturado: fecha(hoy as i64), empresas: es };
+    let d = Directorio { fuente: LISTADO.into(), fuente_colaboradoras: COLABORADORAS.into(), capturado: fecha(hoy as i64), empresas: es };
     std::fs::create_dir_all("web/datos")?;
     std::fs::write("web/datos/empresas.json", serde_json::to_string(&d)?)?;
     let con = d.empresas.iter().filter(|e| e.desde.is_some()).count();
+    println!("{} colaboradoras", d.empresas.iter().filter(|e| e.colaboradora).count());
     println!("{} empresas, {} con año, {} ofertas, {} grupos", d.empresas.len(), con,
         d.empresas.iter().filter(|e| e.oferta.is_some()).count(), d.empresas.iter().map(|e| e.grupo).max().unwrap_or(0) + 1);
     Ok(())
@@ -266,6 +283,8 @@ mod tests {
         assert_eq!(unifica("Sevilla · Nacional · sevilla|nacional"), ["Sevilla", "Nacional"]);
         assert_eq!(titulo("MAIRENA DEL ALJARAFE"), "Mairena del Aljarafe");
         assert_eq!(url_segura("javascript:alert(1)"), "");
+        assert_eq!(url_segura("https://Calle%20Judería,%202"), "");
+        assert_eq!(url_segura("https://a.es/x,1%20"), "https://a.es/x,1%20");
         assert_eq!(fecha(20812), "2026-12-25");
     }
     #[test]

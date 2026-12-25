@@ -7,7 +7,7 @@
 > [!IMPORTANT]
 > **Web no oficial.** Proyecto personal e independiente. No pertenece a la Cámara de Comercio de Sevilla ni al Club Cámara Antares, que no lo han encargado ni revisado. El directorio oficial está en [camaradesevilla.com](https://camaradesevilla.com/club-camara-antares/empresas-adheridas/).
 
-Las 358 empresas del Club Cámara Antares sobre una Sevilla en 3D: cada una es un haz de luz en su edificio real. Funciona en el navegador, también en el móvil, sin servidor ni librerías de mapas. Está escrito en Rust y compilado a WebAssembly.
+Las 380 empresas del Club Cámara Antares (358 adheridas y 24 colaboradoras; dos están en ambos listados) sobre una Sevilla en 3D: cada una es un haz de luz en su edificio real. Funciona en el navegador, también en el móvil, sin servidor ni librerías de mapas. Está escrito en Rust y compilado a WebAssembly.
 
 ## Para qué sirve
 
@@ -16,6 +16,7 @@ Las 358 empresas del Club Cámara Antares sobre una Sevilla en 3D: cada una es u
 | «Necesito un abogado», «quién hace catering» | Lo escribes. Entiende sinónimos, plurales, tildes y una errata |
 | «Quiero reducir costes» | Pulsas la necesidad y se encienden las empresas que ayudan en eso |
 | «¿Quién del Club tengo al lado?» | *Cerca de mí* ordena por distancia. Tu posición no sale del navegador |
+| «Solo las colaboradoras» | Un selector separa adheridas y colaboradoras en la lista, el mapa y la cronología |
 | «Voy a visitar a varias» | *Visitas* ordena las paradas y abre el recorrido en Google Maps |
 | «¿Con quién me conviene hablar?» | Cada ficha propone socias cercanas que cubren lo que esa empresa no ofrece, y otras parecidas |
 | «¿Dónde se concentra el Club?» | El mapa de densidad levanta columnas hexagonales que se afinan al acercarse |
@@ -23,7 +24,7 @@ Las 358 empresas del Club Cámara Antares sobre una Sevilla en 3D: cada una es u
 | Pantalla en una sala o un evento | El modo pantalla recorre las empresas sin parar |
 | Llevarse los datos | Lo filtrado se descarga en CSV o GeoJSON |
 
-Cualquier vista se comparte con su enlace: `#empresa=…`, `#necesito=…`, `#busca=…`, `#ruta=…`.
+Cualquier vista se comparte con su enlace: `#empresa=…`, `#listado=colaboradoras`, `#necesito=…`, `#busca=…`, `#ruta=…`.
 
 **Controles.** Arrastrar mueve; rueda o pellizco acerca; botón derecho, `Mayús` o dos dedos giran e inclinan. Teclado: flechas, `+` `−`, `Q` `E`, `/` buscar, `T` luz, `D` densidad, `Esc`.
 
@@ -31,9 +32,9 @@ Cualquier vista se comparte con su enlace: `#empresa=…`, `#necesito=…`, `#bu
 
 | Dato | Origen | Ten en cuenta |
 |---|---|---|
-| Empresas | [Directorio público](https://camaradesevilla.com/club-camara-antares/empresas-adheridas/) | Foto fija del 25/12/2026 |
-| Año de entrada | El «Desde AAAA» de cada ficha | La web no aclara qué es; **lo interpretamos como año de adhesión**. 64 fichas no traen un año válido |
-| Posición | La del directorio | 16 completadas o corregidas en [`datos/correcciones.json`](datos/correcciones.json), algunas solo a nivel de calle |
+| Empresas | Directorio público: [adheridas](https://camaradesevilla.com/club-camara-antares/empresas-adheridas/) y [colaboradoras](https://camaradesevilla.com/club-camara-antares/empresas-colaboradoras/) | Foto fija del 25/12/2026 |
+| Año de entrada | El «Desde AAAA» de cada ficha | La web no aclara qué es; **lo interpretamos como año de adhesión**. 69 fichas no traen un año válido |
+| Posición | La del directorio | 20 completadas o corregidas en [`datos/correcciones.json`](datos/correcciones.json), algunas solo a nivel de calle |
 | Edificios | Catastro INSPIRE (OSM donde no llega) | La altura se estima por plantas |
 | Calles, agua, parques | © colaboradores de OpenStreetMap, ODbL | |
 | Límites | Natural Earth | |
@@ -49,7 +50,7 @@ crates/web      motor WebGL2 e interfaz → WebAssembly
 web/            página, estilos, fuente y datos horneados
 ```
 
-- 404.000 volúmenes de edificio en 6 MB: enteros variables, diferencias entre vértices y deflate, en teselas de 1,5 km que se cargan según te mueves.
+- 418.000 volúmenes de edificio en 6 MB: enteros variables, diferencias entre vértices y deflate, en teselas de 1,5 km que se cargan según te mueves.
 - Cada pared es una instancia de 16 bytes. De lejos solo se dibujan los edificios más importantes de cada tesela.
 - Sombras, tráfico, ventanas y resplandor se calculan en la gráfica. Si el equipo no llega, baja la calidad solo; en reposo pinta la mitad de cuadros.
 - Respeta `prefers-reduced-motion`, y la lista ofrece en texto lo mismo que el mapa.

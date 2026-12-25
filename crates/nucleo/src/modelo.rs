@@ -37,6 +37,12 @@ pub struct Empresa {
     pub redes: Vec<Enlace>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub oferta: Option<String>,
+    /// El Club publica dos listados, y una empresa puede estar en ambos.
+    pub adherida: bool,
+    pub colaboradora: bool,
+    /// El directorio no da calle: la posición es el centro del municipio.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub aprox: bool,
     /// Empresas a pocos metros comparten grupo: un solo haz en el mapa.
     pub grupo: u16,
 }
@@ -44,6 +50,8 @@ pub struct Empresa {
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct Directorio {
     pub fuente: String,
+    #[serde(default)]
+    pub fuente_colaboradoras: String,
     pub capturado: String,
     pub empresas: Vec<Empresa>,
 }

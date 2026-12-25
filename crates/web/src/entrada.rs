@@ -375,6 +375,10 @@ fn pulsa(a: &mut App, k: &str, v: &str) {
             a.f.fam = if a.f.fam == n { None } else { n };
             filtrado(a);
         }
+        "clase" => {
+            a.f.clase = v.into();
+            filtrado(a);
+        }
         "oferta" => {
             a.f.oferta = !a.f.oferta;
             filtrado(a);

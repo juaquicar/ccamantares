@@ -7,11 +7,19 @@ fn csv(s: &str) -> String {
     if s.contains([';', '"', '\n', '\r']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s }
 }
 
+pub fn vinculo(e: &Empresa) -> &'static str {
+    match (e.adherida, e.colaboradora) {
+        (true, true) => "Adherida y colaboradora",
+        (_, true) => "Colaboradora",
+        _ => "Adherida",
+    }
+}
+
 pub fn a_csv<'a>(es: impl Iterator<Item = &'a Empresa>) -> String {
-    let mut o = String::from("\u{feff}Empresa;Sector;Localidad;Provincia;Dirección;Socia desde;Web;Categorías;Servicios;Puede ayudar a;Latitud;Longitud;Ficha\r\n");
+    let mut o = String::from("\u{feff}Empresa;Vínculo;Sector;Localidad;Provincia;Dirección;Socia desde;Web;Categorías;Servicios;Puede ayudar a;Latitud;Longitud;Ficha\r\n");
     for e in es {
         let c = [
-            csv(&e.nombre), csv(&e.sector), csv(&e.localidad), csv(&e.provincia), csv(&e.direccion),
+            csv(&e.nombre), vinculo(e).into(), csv(&e.sector), csv(&e.localidad), csv(&e.provincia), csv(&e.direccion),
             e.desde.map(|a| a.to_string()).unwrap_or_default(), csv(&e.web), csv(&e.categorias.join(", ")),
             csv(&e.servicios.join(", ")), csv(&e.necesidades.join(", ")),
             format!("{:.6}", e.lat).replace('.', ","), format!("{:.6}", e.lon).replace('.', ","), url_ficha(&e.slug),
@@ -43,8 +51,8 @@ pub fn a_geojson<'a>(es: impl Iterator<Item = &'a Empresa>) -> String {
     let f: Vec<String> = es
         .map(|e| {
             format!(
-                "{{\"type\":\"Feature\",\"geometry\":{{\"type\":\"Point\",\"coordinates\":[{:.6},{:.6}]}},\"properties\":{{\"empresa\":{},\"sector\":{},\"localidad\":{},\"desde\":{},\"web\":{},\"ficha\":{}}}}}",
-                e.lon, e.lat, js(&e.nombre), js(&e.sector), js(&e.localidad),
+                "{{\"type\":\"Feature\",\"geometry\":{{\"type\":\"Point\",\"coordinates\":[{:.6},{:.6}]}},\"properties\":{{\"empresa\":{},\"vinculo\":{},\"sector\":{},\"localidad\":{},\"desde\":{},\"web\":{},\"ficha\":{}}}}}",
+                e.lon, e.lat, js(&e.nombre), js(vinculo(e)), js(&e.sector), js(&e.localidad),
                 e.desde.map_or("null".into(), |a| a.to_string()), js(&e.web), js(&url_ficha(&e.slug))
             )
         })

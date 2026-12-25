@@ -135,7 +135,7 @@ fn leer_municipio(codigo: &str, cerca: &Cerca) -> Res<Vec<Parte>> {
         } else if let Some(x) = t.split("<gml:posList").nth(1) {
             let x = x.split('>').nth(1).unwrap_or("").split('<').next().unwrap_or("");
             let n: Vec<f64> = x.split_whitespace().filter_map(|v| v.parse().ok()).collect();
-            let v = n.chunks_exact(2).map(|c| {
+            let v = n.as_chunks::<2>().0.iter().map(|c| {
                 let (a, o) = utm_a_latlon(huso, c[0], c[1]);
                 a_mundo(a, o)
             });
