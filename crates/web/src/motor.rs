@@ -255,9 +255,11 @@ impl Motor {
         let fb = gl.create_framebuffer().ok_or("fb")?;
         let (c, z) = (gl.create_renderbuffer().ok_or("rb")?, gl.create_renderbuffer().ok_or("rb")?);
         gl.bind_framebuffer(Gl::FRAMEBUFFER, Some(&fb));
+        // En pantallas muy densas bastan dos muestras y ahorran cientos de megas.
+        let muestras = if w * h > 4_500_000 { self.muestras.min(2) } else { self.muestras };
         for (r, f, p) in [(&c, if self.hdr { Gl::RGBA16F } else { Gl::RGBA8 }, Gl::COLOR_ATTACHMENT0), (&z, Gl::DEPTH_COMPONENT24, Gl::DEPTH_ATTACHMENT)] {
             gl.bind_renderbuffer(Gl::RENDERBUFFER, Some(r));
-            gl.renderbuffer_storage_multisample(Gl::RENDERBUFFER, self.muestras, f, w, h);
+            gl.renderbuffer_storage_multisample(Gl::RENDERBUFFER, muestras, f, w, h);
             gl.framebuffer_renderbuffer(Gl::FRAMEBUFFER, p, Gl::RENDERBUFFER, Some(r));
         }
         if gl.check_framebuffer_status(Gl::FRAMEBUFFER) != Gl::FRAMEBUFFER_COMPLETE {
@@ -290,9 +292,10 @@ impl Motor {
     }
 
     pub fn pintar(&mut self, cam: &Camara, tema: Tema, t: f64, ahora: f64, esc: &Escena) -> R<()> {
-        let cw = self.canvas.client_width().max(1) as f64;
-        let ch = self.canvas.client_height().max(1) as f64;
-        let (w, h) = (((cw * self.escala) as i32).max(16), ((ch * self.escala) as i32).max(16));
+        // La caja exacta, con decimales: con zoom del navegador no mide un número entero de píxeles CSS.
+        let caja = self.canvas.get_bounding_client_rect();
+        let (cw, ch) = (caja.width().max(1.0), caja.height().max(1.0));
+        let (w, h) = (((cw * self.escala).round() as i32).max(16), ((ch * self.escala).round() as i32).max(16));
         self.prepara_lienzos(w, h)?;
         let gl = &self.gl;
         let aspecto = w as f64 / h as f64;

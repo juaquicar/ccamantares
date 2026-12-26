@@ -239,8 +239,11 @@ pub const FINAL_F: &str = r#"#version 300 es
 precision highp float; in vec2 v; out vec4 o; uniform sampler2D u_a,u_b; uniform float u_flor,u_expo,u_t;
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
 void main(){
-  vec3 c=texture(u_a,v).rgb+texture(u_b,v).rgb*u_flor; vec2 q=v-.5; c*=1.-dot(q,q)*.55;
-  c=pow(aces(c*u_expo),vec3(1./2.2)); float r=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); o=vec4(c+(r-.5)/255.,1.);
+  vec3 flor=texture(u_b,v).rgb*u_flor; vec2 q=v-.5; float vi=u_expo*(1.-dot(q,q)*.55); ivec2 i=ivec2(gl_FragCoord.xy),m=textureSize(u_a,0)-1;
+  #define TONO(d) pow(aces((texelFetch(u_a,clamp(i+d,ivec2(0),m),0).rgb+flor)*vi),vec3(1./2.2))
+  vec3 c=TONO(ivec2(0)); vec3 e=(TONO(ivec2(1,0))+TONO(ivec2(-1,0))+TONO(ivec2(0,1))+TONO(ivec2(0,-1)))*.25;
+  // Enfoque suave, con tope para que no salgan halos.
+  c=clamp(c+clamp((c-e)*.45,-.06,.06),0.,1.); float r=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); o=vec4(c+(r-.5)/255.,1.);
 }"#;
 
 pub fn cielo() -> [String; 2] {

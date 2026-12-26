@@ -64,6 +64,8 @@ impl Filtro {
 struct Rotulo {
     e: HtmlElement,
     texto: String,
+    ancho: f64,
+    alto: f64,
     visto: bool,
 }
 
@@ -117,6 +119,11 @@ pub struct App {
     t: f64,
     antes: f64,
     lento: f64,
+    /// Resolución respecto a la de la pantalla, en movimiento y con la cámara parada.
+    viva: f64,
+    nitida: f64,
+    movida: f64,
+    parada: bool,
     fija: bool,
     aviso_hasta: f64,
     tapado: Vec<[f64; 4]>,
@@ -172,11 +179,12 @@ pub async fn arrancar() -> Result<(), String> {
     let movil = consulta("(max-width: 820px)");
     let mut motor = Motor::nuevo(canvas, gl, tactil)?;
     let dpr = ventana().device_pixel_ratio();
-    motor.escala = dpr.min(if tactil { 1.6 } else { 2.0 });
+    let (mut viva, mut nitida) = (if tactil { (1.6 / dpr).min(1.0) } else { 1.0 }, 1.0);
     let params = ventana().location().search().unwrap_or_default();
     let fija = params.contains("calidad=");
     if params.contains("calidad=baja") {
-        (motor.escala, motor.sombras, motor.detalle) = (0.8, false, 0.4);
+        (motor.sombras, motor.detalle) = (false, 0.4);
+        (viva, nitida) = (0.8 / dpr, 0.8 / dpr);
     }
 
     let error = |e: JsValue| format!("No llegan los datos ({}).", e.as_string().unwrap_or_else(|| "sin conexión".into()));
@@ -221,7 +229,7 @@ pub async fn arrancar() -> Result<(), String> {
         rota: false, inercia: (0.0, 0.0), zoom: 0.0, zoom_en: (0.0, 0.0), ultima: t,
         escena: Escena { grupos: vec![0; 2048], ..Default::default() }, indice: ind.iter().map(|i| (i.0, i.1, i.2)).collect(),
         pidiendo: HashSet::new(), fallidas: HashMap::new(), llegadas: vec![], alturas: HashMap::new(), rotulos: vec![],
-        colmena_en: (0.0, 0.0, 0.0), celdas: vec![], cuadro: 0, t: 0.0, antes: t, lento: 0.0, fija, aviso_hasta: 0.0, tapado: vec![], dir,
+        colmena_en: (0.0, 0.0, 0.0), celdas: vec![], cuadro: 0, t: 0.0, antes: t, lento: 0.0, viva, nitida, movida: 0.0, parada: false, fija, aviso_hasta: 0.0, tapado: vec![], dir,
     };
     interfaz::montar(&mut a);
     a.leer_enlace();
@@ -505,7 +513,7 @@ impl App {
         if !self.calma {
             self.t += dt;
         }
-        self.adaptar(dt);
+        self.adaptar(dt, ahora);
         self.mover(dt, ahora);
         self.relojes(ahora);
         self.cargar(ahora)?;
@@ -519,21 +527,34 @@ impl App {
         Ok(())
     }
 
-    /// Baja la calidad si no se llega; nunca la sube, para no oscilar.
-    fn adaptar(&mut self, dt: f64) {
-        if self.fija || self.cuadro < 60 || !self.llegadas.is_empty() || dt >= 100.0 || dt <= 0.0 {
+    /// Con la cámara parada, un píxel del lienzo es un píxel de la pantalla. En pleno movimiento se
+    /// aligera si el equipo no llega: primero detalle lejano y sombras, y la resolución al final.
+    fn adaptar(&mut self, dt: f64, ahora: f64) {
+        let dpr = ventana().device_pixel_ratio();
+        let mueve = self.vuelo.is_some() || !self.punteros.is_empty() || self.zoom.abs() > 1e-3 || self.inercia != (0.0, 0.0);
+        if mueve {
+            self.movida = ahora;
+        }
+        let para = ahora - self.movida > 200.0;
+        if para != self.parada {
+            self.parada = para;
+            self.lento = 16.0;
+        }
+        self.motor.escala = dpr * if para { self.nitida } else { self.viva };
+        if self.fija || self.cuadro < 60 || !self.llegadas.is_empty() || !self.pidiendo.is_empty() || dt >= 100.0 || dt <= 0.0 {
             return;
         }
         self.lento = self.lento * 0.96 + dt * 0.04;
-        if self.cuadro.is_multiple_of(50) && self.lento > 30.0 && ahora() - self.ultima < 6000.0 {
-            if self.motor.escala > 1.0 {
-                self.motor.escala = (self.motor.escala * 0.8).max(1.0);
-            } else if self.motor.sombras {
+        if self.cuadro.is_multiple_of(50) && self.lento > if para { 45.0 } else { 30.0 } && ahora - self.ultima < 6000.0 {
+            if self.motor.sombras {
                 self.motor.sombras = false;
-            } else if self.motor.detalle > 0.35 {
+            } else if self.motor.detalle > 0.5 {
                 self.motor.detalle *= 0.7;
+            } else if para {
+                // Parada nunca baja de la resolución CSS.
+                self.nitida = (self.nitida * 0.85).max((1.0 / dpr).min(1.0));
             } else {
-                self.motor.escala = (self.motor.escala * 0.85).max(0.6);
+                self.viva = (self.viva * 0.8).max(0.6 / dpr.max(1.0));
             }
             self.lento = 16.0;
         }
@@ -852,7 +873,7 @@ impl App {
             }
             tex[(400 + n) * 4 + 3] = 80;
         }
-        self.escena = Escena { haces, ondas, arcos, apagado: if self.densidad || sel.is_some() { 1.0 } else { (0.75 * self.cam.fino() * rampa(self.cam.dist, 900.0, 3200.0)) as f32 }, grupos: tex };
+        self.escena = Escena { haces, ondas, arcos, apagado: if self.densidad { 1.0 } else if sel.is_some() { 0.75 } else { (0.75 * self.cam.fino() * rampa(self.cam.dist, 900.0, 3200.0)) as f32 }, grupos: tex };
         self.colmena();
     }
 
@@ -1023,22 +1044,27 @@ impl App {
             if let Some(p) = el("rotulos") {
                 let _ = p.append_child(&e);
             }
-            self.rotulos.push(Rotulo { e, texto: String::new(), visto: false });
+            self.rotulos.push(Rotulo { e, texto: String::new(), ancho: 0.0, alto: 0.0, visto: false });
         }
+        let (parada, dpr) = (self.parada, ventana().device_pixel_ratio());
         for (i, r) in self.rotulos.iter_mut().enumerate() {
             match l.get(i) {
                 Some((x, y, s, c)) => {
+                    if !r.visto {
+                        let _ = r.e.style().set_property("display", "");
+                        r.visto = true;
+                    }
                     let clave = format!("{c}|{s}");
                     if r.texto != clave {
                         r.e.set_inner_html(s);
                         r.e.set_class_name(c);
                         r.texto = clave;
+                        (r.ancho, r.alto) = (r.e.offset_width() as f64, r.e.offset_height() as f64);
                     }
-                    let _ = r.e.style().set_property("transform", &format!("translate({x:.1}px,{y:.1}px) translate(-50%,{})", if c == "num" { "-50%" } else { "-100%" }));
-                    if !r.visto {
-                        let _ = r.e.style().set_property("display", "");
-                        r.visto = true;
-                    }
+                    let (x, y) = (x - r.ancho / 2.0, y - r.alto * if c == "num" { 0.5 } else { 1.0 });
+                    // Sin vuelo de por medio, el texto se apoya en píxeles enteros: en medio píxel sale borroso.
+                    let (x, y) = if parada { ((x * dpr).round() / dpr, (y * dpr).round() / dpr) } else { (x, y) };
+                    let _ = r.e.style().set_property("transform", &format!("translate({x:.3}px,{y:.3}px)"));
                 }
                 None if r.visto => {
                     let _ = r.e.style().set_property("display", "none");
