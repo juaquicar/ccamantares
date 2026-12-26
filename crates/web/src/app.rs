@@ -307,7 +307,7 @@ impl App {
             && (salvo == "amb" || f.amb.is_empty() || e.ambito.contains(&f.amb))
             && (salvo == "clase" || match f.clase.as_str() { "adheridas" => e.adherida, "colaboradoras" => e.colaboradora, _ => true })
             && (!f.oferta || e.oferta.is_some())
-            && f.grupo.is_none_or(|g| e.grupo as usize == g)
+            && (salvo == "grupo" || f.grupo.is_none_or(|g| e.grupo as usize == g))
             && (salvo == "hasta" || f.hasta.is_none_or(|h| e.anio_alta().is_some_and(|d| d <= h)))
     }
 
@@ -316,7 +316,9 @@ impl App {
     }
 
     pub fn filtrar(&mut self) {
-        let mut v: Vec<usize> = self.encontradas().into_iter().filter(|&i| self.pasa(i, "")).collect();
+        // Elegir un edificio acorta la lista, pero en el mapa siguen las demás.
+        let en_mapa: Vec<usize> = self.encontradas().into_iter().filter(|&i| self.pasa(i, "grupo")).collect();
+        let mut v: Vec<usize> = en_mapa.iter().copied().filter(|&i| self.pasa(i, "")).collect();
         if let Some((a, o)) = self.yo {
             if self.f.q.trim().is_empty() {
                 v.sort_by(|&x, &y| distancia(a, o, self.e(x).lat, self.e(x).lon).total_cmp(&distancia(a, o, self.e(y).lat, self.e(y).lon)));
@@ -324,7 +326,7 @@ impl App {
         }
         self.grupos.iter_mut().for_each(|g| g.activos = 0);
         let mut cuenta = vec![[0u16; 9]; self.grupos.len()];
-        for &i in &v {
+        for &i in &en_mapa {
             let g = self.dir.empresas[i].grupo as usize;
             self.grupos[g].activos += 1;
             cuenta[g][self.fam[i]] += 1;
@@ -388,8 +390,11 @@ impl App {
         }
     }
     pub fn ir_a_punto(&mut self, x: f64, y: f64, alto: f64) {
-        let d = (380.0 + alto * 3.2) * if self.movil { 1.35 } else { 1.0 };
-        self.volar(Camara { x, y, dist: d, rumbo: self.cam.rumbo + 0.5, altura: 0.46, ..self.cam });
+        // Lo bastante lejos para ver también a las vecinas: cuantas más haya cerca, más se baja.
+        let mut cerca: Vec<f64> = self.grupos.iter().filter(|g| g.activos > 0).map(|g| (g.x - x).hypot(g.y - y)).collect();
+        cerca.sort_by(f64::total_cmp);
+        let d = (cerca.get(6).copied().unwrap_or(0.0) * 3.2).clamp(750.0, 1900.0).max(380.0 + alto * 3.2) * if self.movil { 1.7 } else { 1.0 };
+        self.volar(Camara { x, y, dist: d, rumbo: self.cam.rumbo + 0.5, altura: 0.66, ..self.cam });
         self.gira = !self.calma;
     }
     pub fn elegir(&mut self, i: usize, vuela: bool) {
@@ -736,7 +741,7 @@ impl App {
             let (x, y, n) = (self.grupos[g].x, self.grupos[g].y, self.grupos[g].activos);
             let p = self.proyecta(vp, x, y, 0.0);
             let l = match p {
-                Some((a, b, _)) => lideres.iter().find(|l| (l.1 - a).hypot(l.2 - b) < r).map(|l| l.0),
+                Some((a, b, _)) => lideres.iter().find(|l| Some(l.0) != sel && (l.1 - a).hypot(l.2 - b) < r).map(|l| l.0),
                 None => None,
             };
             let l = l.unwrap_or_else(|| {
@@ -780,7 +785,6 @@ impl App {
             }
             g.alfa += (meta - g.alfa) * k;
             let elegido = sel == Some(i);
-            let en_ruta = ruta.contains(&i);
             let c = componentes(if elegido { ROJO } else { g.color });
             let on = if elegido { 1.0 } else if vivo { 0.55 } else { 0.0 };
             let j = (i + 1) * 4;
@@ -799,8 +803,7 @@ impl App {
             let cota = self.cota(i, prof);
             let encima = self.encima == Some(i) || elegido;
             let grueso = self.radio(self.grupos[i].suma) * if encima { 1.35 } else { 1.0 };
-            let atenua = if sel.is_some() && !elegido && !en_ruta { 0.5 } else { 1.0 };
-            hs.push((prof, [(x - self.cam.x) as f32, (y - self.cam.y) as f32, 0.0, cota as f32, c[0], c[1], c[2], (alfa * atenua) as f32, grueso as f32, i as f32 * 0.37]));
+            hs.push((prof, [(x - self.cam.x) as f32, (y - self.cam.y) as f32, 0.0, cota as f32, c[0], c[1], c[2], alfa as f32, grueso as f32, i as f32 * 0.37]));
             let px = self.px(prof);
             if elegido {
                 ondas.extend([(x - self.cam.x) as f32, (y - self.cam.y) as f32, 0.0, (px * 120.0).max(40.0) as f32, c[0], c[1], c[2], alfa as f32, 0.0, 0.0]);
@@ -822,7 +825,7 @@ impl App {
         if let Some((_, _, prof)) = self.proyecta(vp, club.0, club.1, 0.0).filter(|_| !self.densidad) {
             let c = componentes(ROJO);
             let f = self.cam.fino();
-            hs.push((prof, [(club.0 - self.cam.x) as f32, (club.1 - self.cam.y) as f32, 0.0, (180.0 + self.px(prof) * (74.0 - 34.0 * f)) as f32, c[0], c[1], c[2], if sel.is_some() { 0.45 } else { 0.95 }, (7.5 - 1.5 * f) as f32, 0.0]));
+            hs.push((prof, [(club.0 - self.cam.x) as f32, (club.1 - self.cam.y) as f32, 0.0, (180.0 + self.px(prof) * (74.0 - 34.0 * f)) as f32, c[0], c[1], c[2], 0.95, (7.5 - 1.5 * f) as f32, 0.0]));
         }
         // De lejos a cerca: la bola de delante tapa a la de detrás.
         hs.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -974,11 +977,11 @@ impl App {
                     let Some(q) = self.proyecta(vp, s.x, s.y, 0.0) else { continue };
                     let Some((a, b, _)) = self.proyecta(vp, s.x, s.y, self.cota(i, q.2)) else { continue };
                     let foco = Some(i) == sel || self.encima == Some(i);
-                    if (s.suma == 1 && self.cam.dist > 6500.0 && !foco) || (sel.is_some() && !foco && q.2 > self.cam.dist * 1.6) {
+                    if s.suma == 1 && self.cam.dist > 6500.0 && !foco {
                         continue;
                     }
                     let (texto, clase, crudo) = if s.suma == 1 || Some(i) == sel {
-                        let e = if Some(i) == sel { self.sel.unwrap() } else { *s.miembros.iter().find(|&&m| self.pasa(m, "")).unwrap_or(&s.miembros[0]) };
+                        let e = if Some(i) == sel { self.sel.unwrap() } else { *s.miembros.iter().find(|&&m| self.pasa(m, "grupo")).unwrap_or(&s.miembros[0]) };
                         (esc(&self.e(e).nombre), if Some(i) == sel { "sel" } else { "una" }, self.e(e).nombre.clone())
                     } else if muy_lejos {
                         let lugar = &self.e(s.miembros[0]).localidad;
@@ -1073,7 +1076,10 @@ impl App {
         let gs = self.miembros_de(l);
         let n: usize = gs.iter().map(|&g| self.grupos[g].activos).sum();
         if n == 1 {
-            if let Some(i) = self.visibles.iter().copied().find(|&i| self.e(i).grupo as usize == gs[0]) {
+            if let Some(i) = self.encontradas().into_iter().find(|&i| self.e(i).grupo as usize == gs[0] && self.pasa(i, "grupo")) {
+                if self.f.grupo.take().is_some() {
+                    self.filtrar();
+                }
                 self.elegir(i, true);
             }
             return;
@@ -1094,7 +1100,7 @@ impl App {
             let (x, y, h) = (g.x, g.y, g.alto);
             self.ir_a_punto(x, y, h);
         } else {
-            let d = (r * if self.movil { 2.4 } else { 1.5 }).clamp(420.0, self.cam.dist * 0.6);
+            let d = (r * if self.movil { 2.4 } else { 1.5 }).clamp(750.0, (self.cam.dist * 0.6).max(750.0));
             self.volar(Camara { x: (caja[0] + caja[2]) / 2.0, y: (caja[1] + caja[3]) / 2.0, dist: d, altura: if d < 30_000.0 { 0.6 } else { 0.85 }, ..self.cam });
         }
     }

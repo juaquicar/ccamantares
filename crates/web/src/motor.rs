@@ -523,6 +523,10 @@ impl Motor {
             let n = sube(&esc.haces);
             for k in [0, 1] {
                 self.i1(p, "u_tipo", k);
+                // De cerca, ningún edificio tapa las bolas.
+                if k == 1 && cam.fino() > 0.5 {
+                    gl.disable(Gl::DEPTH_TEST);
+                }
                 gl.draw_arrays_instanced(Gl::TRIANGLE_STRIP, 0, 4, n);
             }
         }

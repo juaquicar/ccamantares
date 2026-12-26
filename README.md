@@ -35,7 +35,7 @@ Cualquier vista se comparte con su enlace: `#empresa=…`, `#listado=colaborador
 | Empresas | Directorio público: [adheridas](https://camaradesevilla.com/club-camara-antares/empresas-adheridas/) y [colaboradoras](https://camaradesevilla.com/club-camara-antares/empresas-colaboradoras/) | Foto fija del 25/12/2026 |
 | Alta | Fecha de publicación de cada ficha | **Aproximada**: la Cámara no publica la fecha de adhesión. 43 fichas se cargaron de golpe el 26/01/2016 y las bajas no constan |
 | Año de constitución | El «Desde AAAA» de cada ficha | 69 no traen un año válido |
-| Posición | La del directorio | 20 completadas o corregidas en [`datos/correcciones.json`](datos/correcciones.json), algunas solo a nivel de calle |
+| Posición | La del directorio | 21 completadas o corregidas en [`datos/correcciones.json`](datos/correcciones.json), algunas solo a nivel de calle |
 | Edificios | Catastro INSPIRE (OSM donde no llega) | La altura se estima por plantas |
 | Calles, agua, parques | © colaboradores de OpenStreetMap, ODbL | |
 | Límites | Natural Earth | |
