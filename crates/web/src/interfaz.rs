@@ -179,6 +179,22 @@ fn fila(a: &App, i: usize, nota: &str) -> String {
     format!("<li><button data-a='ver' data-v='{i}' style='--c:{}'><b>{} {}</b><span>{sub}</span>{km}</button></li>", color(a.fam[i]), esc(&e.nombre), if e.colaboradora { "<i class='col'>Colaboradora</i>" } else { "" })
 }
 
+fn texto_mas(larga: bool) -> &'static str {
+    if larga { "Ver menos" } else { "Ver más" }
+}
+/// Despliega o recoge la ficha sin rehacerla: el foco se queda en el botón.
+pub fn desplegar(a: &mut App) {
+    a.larga = !a.larga;
+    clase("ficha", "larga", a.larga);
+    if let Some(b) = doc().query_selector("#ficha .despliega").ok().flatten() {
+        b.set_text_content(Some(texto_mas(a.larga)));
+        let _ = b.set_attribute("aria-expanded", if a.larga { "true" } else { "false" });
+    }
+    if let Some(f) = el("ficha") {
+        f.set_scroll_top(0);
+    }
+}
+
 pub fn ficha(a: &mut App) {
     let Some(i) = a.sel else {
         clase("ficha", "ver", false);
@@ -198,15 +214,17 @@ pub fn ficha(a: &mut App) {
     }
     h += "</header>";
     let en_ruta = a.ruta.contains(&i);
+    if !e.resumen.is_empty() {
+        h += &format!("<p class='intro'>{}</p>", esc(&e.resumen));
+    }
     h += "<div class='acciones'>";
     if !e.web.is_empty() {
         h += &format!("<a class='fuerte' href=\"{}\" target='_blank' rel='noopener noreferrer'>Visitar web</a>", esc(&e.web));
     }
     h += &format!("<a href='https://www.google.com/maps/dir/?api=1&amp;destination={:.6},{:.6}' target='_blank' rel='noopener noreferrer'>Cómo llegar</a>", e.lat, e.lon);
     h += &format!("<button data-a='ruta' data-v='{i}' aria-pressed='{en_ruta}'>{}</button></div>", if en_ruta { "Quitar de visitas" } else { "Añadir a visitas" });
-    if !e.resumen.is_empty() {
-        h += &format!("<p class='intro'>{}</p>", esc(&e.resumen));
-    }
+    // Primero una tarjeta que deja ver el mapa; el resto, a petición.
+    h += &format!("<button class='despliega' data-a='mas' aria-expanded='{0}' aria-controls='mas'>{1}</button><div id='mas'>", a.larga, texto_mas(a.larga));
     if let Some(o) = &e.oferta {
         h += &format!("<a class='oferta' href='{}' target='_blank' rel='noopener noreferrer'><small>Oferta en el directorio</small>{}</a>", url_ficha(&e.slug), esc(o));
     }
@@ -259,12 +277,13 @@ pub fn ficha(a: &mut App) {
     };
     h += &sug("Con quién tomarse un café", "Socias cercanas de otro sector que cubren lo que esta no ofrece.", a.afin.complementarias(&a.dir.empresas, i, 4), true);
     h += &sug("Ofrecen algo parecido", "Para comparar presupuestos o sumar fuerzas.", a.afin.parecidas(&a.dir.empresas, i, 4), false);
-    h += &format!("<p class='fuente'><a href='{}' target='_blank' rel='noopener noreferrer'>Ficha oficial en la web de la Cámara</a></p>", url_ficha(&e.slug));
+    h += &format!("<p class='fuente'><a href='{}' target='_blank' rel='noopener noreferrer'>Ficha oficial en la web de la Cámara</a></p></div>", url_ficha(&e.slug));
     pon("ficha", &h);
     if let Some(f) = el("ficha") {
         f.set_scroll_top(0);
         let _ = f.remove_attribute("inert");
     }
+    clase("ficha", "larga", a.larga);
     clase("ficha", "ver", true);
     clase("raiz", "con-ficha", true);
 }

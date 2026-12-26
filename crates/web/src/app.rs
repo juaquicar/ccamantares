@@ -82,6 +82,8 @@ pub struct App {
     pub f: Filtro,
     pub visibles: Vec<usize>,
     pub sel: Option<usize>,
+    /// La ficha está desplegada; si no, es una tarjeta con lo esencial.
+    pub larga: bool,
     pub encima: Option<usize>,
     pub ruta: Vec<usize>,
     pub yo: Option<(f64, f64)>,
@@ -224,7 +226,7 @@ pub async fn arrancar() -> Result<(), String> {
     let mut a = App {
         fam, grupos, buscador: Buscador::nuevo(&dir.empresas), afin: Afinidad::nueva(&dir.empresas), motor,
         cam: espana(), vuelo: None, tema: lee("tema").map_or(Tema::Noche, |s| Tema::de(&s)), f: Filtro::default(), visibles: vec![],
-        sel: None, encima: None, ruta: vec![], yo: None, panel: Panel::Empresas, hoja: 0, densidad: false, red: true, gira: false,
+        sel: None, larga: false, encima: None, ruta: vec![], yo: None, panel: Panel::Empresas, hoja: 0, densidad: false, red: true, gira: false,
         presenta: None, reproduce: None, portada: true, movil, calma, anios, punteros: HashMap::new(), pulsado: None, movido: false,
         rota: false, inercia: (0.0, 0.0), zoom: 0.0, zoom_en: (0.0, 0.0), ultima: t,
         escena: Escena { grupos: vec![0; 2048], ..Default::default() }, indice: ind.iter().map(|i| (i.0, i.1, i.2)).collect(),
@@ -406,6 +408,9 @@ impl App {
         self.gira = !self.calma;
     }
     pub fn elegir(&mut self, i: usize, vuela: bool) {
+        if self.sel != Some(i) {
+            self.larga = false;
+        }
         self.sel = Some(i);
         self.portada = false;
         clase("portada", "fuera", true);
@@ -420,6 +425,7 @@ impl App {
     }
     pub fn soltar(&mut self) {
         self.sel = None;
+        self.larga = false;
         self.gira = false;
         interfaz::ficha(self);
         self.escribir_enlace();

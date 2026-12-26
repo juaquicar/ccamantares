@@ -327,6 +327,7 @@ fn pulsa(a: &mut App, k: &str, v: &str) {
     };
     match k {
         "entrar" => a.entrar(),
+        "mas" => interfaz::desplegar(a),
         "panel" => {
             let p = match v {
                 "Visitas" => Panel::Ruta,

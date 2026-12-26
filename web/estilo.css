@@ -123,6 +123,17 @@ h3{font-size:14px;font-weight:650;margin:22px 0 8px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}dt{color:var(--suave)}dd{overflow-wrap:anywhere}
 .nota,.fuente{font-size:13px;color:var(--suave)}.nota{margin:-4px 0 6px}.fuente{margin-top:22px}
 #ficha .filas{margin:0 -6px}
+/* Sin desplegar: una tarjeta con lo esencial, para que se vea el mapa. */
+.despliega{display:block;width:100%;margin-top:12px;padding:11px;border-radius:10px;font-weight:650;font-size:14px;text-align:center;color:var(--marca)}
+.despliega:hover{background:var(--panel2)}
+#ficha:not(.larga){bottom:auto;max-height:calc(100% - 32px);padding-bottom:8px}
+#ficha:not(.larga) :is(#mas,.desde){display:none}
+#ficha:not(.larga) header{padding:16px 60px 0 20px;border:0;background:none}
+#ficha:not(.larga) header img{max-width:110px;max-height:44px;padding:4px;margin-bottom:10px}
+#ficha:not(.larga) header h2{font-size:19px}
+#ficha:not(.larga) .sector{font-size:14px;margin-top:3px}
+#ficha:not(.larga) .intro{margin-top:10px;font-size:14px;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#ficha:not(.larga) .acciones{margin-top:12px}
 
 #vista{padding-top:18px}#vista p{margin-top:10px}#vista h3{margin-top:26px}
 #vista>button{margin-top:16px;padding:12px 16px;border-radius:10px;background:var(--rojo);color:var(--rojo-tinta);font-weight:650}
@@ -177,8 +188,11 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}dt{co
   #pestanas i{position:absolute;top:0;left:55%}
   #panel[data-hoja="0"] #cuerpo{visibility:hidden}
   #ficha{left:0;right:0;width:auto;bottom:0;top:46dvh;border-radius:18px 18px 0 0;border-width:1px 0 0;transform:translateY(60dvh);padding-bottom:calc(24px + env(safe-area-inset-bottom));z-index:3}
+  #ficha:not(.larga){top:auto;bottom:0;max-height:54dvh;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+  #ficha.larga{top:30dvh}
+  #ficha .acciones>*{flex:1 1 auto;text-align:center;padding-inline:10px}
   .con-ficha #panel{opacity:0;pointer-events:none;visibility:hidden}
-  #ficha header h2{font-size:22px}
+  #ficha.larga header h2{font-size:22px}
   #herramientas{right:10px;top:calc(10px + env(safe-area-inset-top));padding:4px}#herramientas button{width:42px;height:42px}
   .con-ficha #herramientas{transform:none}
   #herramientas [data-a=presenta],#herramientas [data-a=red]{display:none}
@@ -189,5 +203,5 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}dt{co
   #panel[data-panel=tiempo] #cuerpo{display:none}
   #rotulos>div{font-size:12px;max-width:190px}
 }
-@media(max-height:480px) and (max-width:820px){#portada .frase,#cifras{display:none}#ficha{top:30dvh}}
+@media(max-height:480px) and (max-width:820px){#portada .frase,#cifras{display:none}#ficha.larga{top:20dvh}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important}}
