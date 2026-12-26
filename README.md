@@ -1,4 +1,4 @@
-<p align="center"><a href="https://juaquicar.github.io/ccamantares/"><img src="web/portada.jpg" alt="Sevilla en 3D de noche, con un haz de luz sobre la sede de cada empresa" width="900"></a></p>
+<p align="center"><a href="https://juaquicar.github.io/ccamantares/"><img src="web/portada.jpg" alt="Sevilla en 3D de noche, con una aguja de color sobre la sede de cada empresa" width="900"></a></p>
 
 # Constelación Antares
 
@@ -7,7 +7,7 @@
 > [!IMPORTANT]
 > **Web no oficial.** Proyecto personal e independiente. No pertenece a la Cámara de Comercio de Sevilla ni al Club Cámara Antares, que no lo han encargado ni revisado. El directorio oficial está en [camaradesevilla.com](https://camaradesevilla.com/club-camara-antares/empresas-adheridas/).
 
-Las 380 empresas del Club Cámara Antares (358 adheridas y 24 colaboradoras; dos están en ambos listados) sobre una Sevilla en 3D: cada una es un haz de luz en su edificio real. Funciona en el navegador, también en el móvil, sin servidor ni librerías de mapas. Está escrito en Rust y compilado a WebAssembly.
+Las 380 empresas del Club Cámara Antares (358 adheridas y 24 colaboradoras; dos están en ambos listados) sobre una Sevilla en 3D: cada una es una aguja de luz en su edificio real. Funciona en el navegador, también en el móvil, sin servidor ni librerías de mapas. Está escrito en Rust y compilado a WebAssembly.
 
 ## Para qué sirve
 

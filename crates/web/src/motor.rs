@@ -1,5 +1,5 @@
 //! Motor WebGL2: cielo, suelo, calles con tráfico, ciudad, haces, arcos y resplandor.
-use crate::camara::{Camara, FOV, M4};
+use crate::camara::{rampa, Camara, FOV, M4};
 use crate::malla::Malla;
 use crate::sombreadores as gl_src;
 use crate::tema::{lineal, Tema};
@@ -40,7 +40,7 @@ pub struct Escena {
     pub haces: Vec<f32>,
     pub ondas: Vec<f32>,
     pub arcos: Vec<f32>,
-    pub apagado: bool,
+    pub apagado: f32,
     /// Grupos + 1 → color e intensidad (512 × RGBA).
     pub grupos: Vec<u8>,
 }
@@ -333,8 +333,9 @@ impl Motor {
             self.m4(p, "u_vps", &vps);
             self.f1(p, "u_con_sombra", if sombras { 1.0 } else { 0.0 });
             self.f1(p, "u_dia", 1.0 - luz.noche.ceil());
-            self.f1(p, "u_apagado", if esc.apagado { 1.0 } else { 0.0 });
-            self.f1(p, "u_trafico", luz.trafico * if cam.dist < 40_000.0 { 1.0 } else { 0.0 });
+            self.f1(p, "u_apagado", esc.apagado);
+            self.f1(p, "u_trafico", luz.trafico * if cam.dist < 40_000.0 { 1.0 - 0.75 * rampa(cam.dist, 1200.0, 5000.0) as f32 } else { 0.0 });
+            self.f1(p, "u_fino", cam.fino() as f32);
         };
         let rel = |b: &Bloque| [(b.ox - cam.x) as f32, (b.oy - cam.y) as f32, 0.0];
 
@@ -568,7 +569,7 @@ impl Motor {
         gl.active_texture(Gl::TEXTURE3);
         gl.bind_texture(Gl::TEXTURE_2D, self.cadena.first().map(|c| &c.tex));
         self.i1(p, "u_b", 3);
-        self.f1(p, "u_flor", luz.flor / self.cadena.len().max(1) as f32 * 1.7);
+        self.f1(p, "u_flor", luz.flor * (1.0 - 0.7 * cam.fino() as f32) / self.cadena.len().max(1) as f32 * 1.7);
         self.f1(p, "u_expo", luz.expo);
         gl.draw_arrays(Gl::TRIANGLES, 0, 3);
         gl.active_texture(Gl::TEXTURE3);

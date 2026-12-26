@@ -43,7 +43,17 @@ pub struct Camara {
 pub const CERCA: f64 = 130.0;
 pub const LEJOS: f64 = 2_600_000.0;
 
+/// 0 por debajo de `a`, 1 por encima de `b`, suave en medio.
+pub fn rampa(v: f64, a: f64, b: f64) -> f64 {
+    let t = ((v - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 impl Camara {
+    /// 1 a escala de ciudad, donde importa el edificio exacto; 0 en la vista del país, donde luce el conjunto.
+    pub fn fino(&self) -> f64 {
+        1.0 - rampa(self.dist, 30_000.0, 90_000.0)
+    }
     pub fn acota(&mut self) {
         self.dist = self.dist.clamp(CERCA, LEJOS);
         // Muy lejos no se ve el horizonte: la cámara se levanta sola.

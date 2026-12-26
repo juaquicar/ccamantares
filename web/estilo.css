@@ -26,6 +26,7 @@ h3{font-size:14px;font-weight:650;margin:22px 0 8px}
 #rotulos{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #rotulos>div{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:600;line-height:1;padding:5px 9px;border-radius:99px;background:var(--panel);max-width:260px;overflow:hidden;text-overflow:ellipsis;will-change:transform}
 #rotulos .varias{font-variant-numeric:tabular-nums}
+#rotulos .num{background:none;padding:0;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;color:#070b26;overflow:visible}
 #rotulos b{font-weight:800;font-stretch:112%}
 #rotulos .varias b+*{margin-left:6px}#rotulos .varias{display:flex;gap:6px}
 #rotulos .sel{background:var(--rojo);color:var(--rojo-tinta);font-size:14px;padding:7px 12px}

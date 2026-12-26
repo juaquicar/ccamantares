@@ -1,5 +1,5 @@
 //! Estado de la aplicación y bucle de dibujo.
-use crate::camara::{aplica, Camara, Vuelo, M4};
+use crate::camara::{aplica, rampa, Camara, Vuelo, M4};
 use crate::dom::*;
 use crate::interfaz;
 use crate::malla;
@@ -148,7 +148,7 @@ fn infla(b: &[u8]) -> Option<Tesela> {
 }
 
 pub fn general(movil: bool) -> Camara {
-    Camara { x: -900.0, y: 900.0, dist: if movil { 11_500.0 } else { 7800.0 }, rumbo: 0.35, altura: 0.56, dx: 0.0, dy: 0.0 }
+    Camara { x: 500.0, y: 100.0, dist: if movil { 10_500.0 } else { 7800.0 }, rumbo: 0.2, altura: 0.82, dx: 0.0, dy: 0.0 }
 }
 pub fn espana() -> Camara {
     let (x, y) = a_mundo(39.4, -4.3);
@@ -710,12 +710,21 @@ impl App {
     /// Altura de la esfera sobre el suelo.
     pub fn cota(&self, g: usize, prof: f64) -> f64 {
         let s = &self.grupos[g];
+        let f = self.cam.fino();
         let n = 44.0 + 9.0 * (s.suma.max(1) as f64).sqrt().min(9.0);
-        s.alto + self.px(prof) * n
+        s.alto + self.px(prof) * (n + (18.0 - n) * f)
+    }
+    /// Radio de la esfera en píxeles. De cerca, lo justo para que el número quepa dentro.
+    fn radio(&self, suma: usize) -> f64 {
+        let n = (suma.max(1) as f64).sqrt();
+        let (lejos, cerca) = (4.2 + 2.6 * n.min(7.0), if suma > 1 { 7.0 + 0.8 * n.min(6.0) } else { 5.0 });
+        lejos + (cerca - lejos) * self.cam.fino()
     }
 
     fn agrupar(&mut self, vp: &M4) {
-        let r: f64 = if self.cam.dist < 1500.0 { 16.0 } else if self.movil { 44.0 } else { 38.0 };
+        // A escala de ciudad cada edificio lleva su propia aguja: solo se juntan las que se pisarían.
+        let (cerca, lejos) = if self.movil { (16.0, 44.0) } else { (14.0, 38.0) };
+        let r = cerca + (lejos - cerca) * rampa(self.cam.dist, 15_000.0, 70_000.0);
         let sel = self.sel.map(|i| self.e(i).grupo as usize);
         let mut orden: Vec<usize> = (0..self.grupos.len()).filter(|&g| self.grupos[g].activos > 0).collect();
         orden.sort_by_key(|&g| (Some(g) != sel, std::cmp::Reverse(self.grupos[g].miembros.len()), g));
@@ -751,7 +760,7 @@ impl App {
         }
         let k = 1.0 - (-dt / 110.0).exp();
         let sel = self.sel.map(|i| self.e(i).grupo as usize);
-        let mut haces = Vec::with_capacity(3000);
+        let mut hs: Vec<(f64, [f32; 10])> = Vec::with_capacity(400);
         let mut ondas = Vec::new();
         let mut arcos = Vec::new();
         let mut tex = std::mem::take(&mut self.escena.grupos);
@@ -787,12 +796,11 @@ impl App {
             }
             let (x, y, alfa) = (g.mx, g.my, g.alfa);
             let Some((_, _, prof)) = self.proyecta(vp, x, y, 0.0) else { continue };
-            let n = self.grupos[i].suma.max(1) as f64;
             let cota = self.cota(i, prof);
             let encima = self.encima == Some(i) || elegido;
-            let grueso = (4.2 + 2.6 * n.sqrt().min(7.0)) * if encima { 1.35 } else { 1.0 };
+            let grueso = self.radio(self.grupos[i].suma) * if encima { 1.35 } else { 1.0 };
             let atenua = if sel.is_some() && !elegido && !en_ruta { 0.5 } else { 1.0 };
-            haces.extend([(x - self.cam.x) as f32, (y - self.cam.y) as f32, 0.0, cota as f32, c[0], c[1], c[2], (alfa * atenua) as f32, grueso as f32, i as f32 * 0.37]);
+            hs.push((prof, [(x - self.cam.x) as f32, (y - self.cam.y) as f32, 0.0, cota as f32, c[0], c[1], c[2], (alfa * atenua) as f32, grueso as f32, i as f32 * 0.37]));
             let px = self.px(prof);
             if elegido {
                 ondas.extend([(x - self.cam.x) as f32, (y - self.cam.y) as f32, 0.0, (px * 120.0).max(40.0) as f32, c[0], c[1], c[2], alfa as f32, 0.0, 0.0]);
@@ -813,8 +821,12 @@ impl App {
         // El Club, en rojo, siempre presente.
         if let Some((_, _, prof)) = self.proyecta(vp, club.0, club.1, 0.0).filter(|_| !self.densidad) {
             let c = componentes(ROJO);
-            haces.extend([(club.0 - self.cam.x) as f32, (club.1 - self.cam.y) as f32, 0.0, (180.0 + self.px(prof) * 74.0) as f32, c[0], c[1], c[2], if sel.is_some() { 0.45 } else { 0.95 }, 7.5, 0.0]);
+            let f = self.cam.fino();
+            hs.push((prof, [(club.0 - self.cam.x) as f32, (club.1 - self.cam.y) as f32, 0.0, (180.0 + self.px(prof) * (74.0 - 34.0 * f)) as f32, c[0], c[1], c[2], if sel.is_some() { 0.45 } else { 0.95 }, (7.5 - 1.5 * f) as f32, 0.0]));
         }
+        // De lejos a cerca: la bola de delante tapa a la de detrás.
+        hs.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let haces = hs.into_iter().flat_map(|h| h.1).collect();
         for w in ruta.windows(2) {
             let (a, b) = (&self.grupos[w[0]], &self.grupos[w[1]]);
             let d = (a.x - b.x).hypot(a.y - b.y);
@@ -837,7 +849,7 @@ impl App {
             }
             tex[(400 + n) * 4 + 3] = 80;
         }
-        self.escena = Escena { haces, ondas, arcos, apagado: self.densidad || sel.is_some(), grupos: tex };
+        self.escena = Escena { haces, ondas, arcos, apagado: if self.densidad || sel.is_some() { 1.0 } else { (0.75 * self.cam.fino() * rampa(self.cam.dist, 900.0, 3200.0)) as f32 }, grupos: tex };
         self.colmena();
     }
 
@@ -909,6 +921,17 @@ impl App {
         }
         let mut cajas: Vec<[f64; 4]> = self.tapado.clone();
         let tope = if self.movil { 13 } else { 30 };
+        let fino = self.cam.fino() > 0.5;
+        let mut nombres = 0;
+        // Dónde hay bolas: ni nombres ni lugares deben taparlas.
+        let bolas: Vec<(f64, f64)> = if fino && !self.densidad && !self.portada {
+            self.grupos.iter().enumerate().filter(|(_, g)| g.alfa > 0.5 && g.suma > 0)
+                .filter_map(|(i, g)| self.proyecta(vp, g.x, g.y, 0.0).and_then(|q| self.proyecta(vp, g.x, g.y, self.cota(i, q.2))).map(|q| (q.0, q.1))).collect()
+        } else {
+            vec![]
+        };
+        let libre = |x: f64, y: f64, ancho: f64, alto: f64| !bolas.iter().any(|b| (b.0 - x).abs() < ancho / 2.0 + 3.0 && b.1 > y - alto - 3.0 && b.1 < y + 2.0);
+        let mut nums: Vec<(f64, f64)> = Vec::new();
         let mut cabe = |x: f64, y: f64, ancho: f64, alto: f64| -> bool {
             let c = [x - ancho / 2.0, y - alto, x + ancho / 2.0, y];
             if c[0] < -40.0 || c[2] > w + 40.0 || c[1] < 0.0 || c[3] > h || cajas.iter().any(|k| c[0] < k[2] + 5.0 && c[2] + 5.0 > k[0] && c[1] < k[3] + 3.0 && c[3] + 3.0 > k[1]) {
@@ -944,7 +967,7 @@ impl App {
                 g.sort_by_key(|&i| (Some(i) != sel, Some(i) != self.encima, std::cmp::Reverse(self.grupos[i].suma), i));
                 let muy_lejos = self.cam.dist > 55_000.0;
                 for i in g {
-                    if l.len() >= tope {
+                    if !fino && l.len() >= tope {
                         break;
                     }
                     let s = &self.grupos[i];
@@ -963,7 +986,19 @@ impl App {
                     } else {
                         (format!("<b>{}</b>", s.suma), "varias", "00".into())
                     };
-                    let extra = 8.0 + 3.0 * (s.suma as f64).sqrt().min(7.0);
+                    // De cerca, el número va dentro de la bola y no tapa nada.
+                    if fino && clase == "varias" {
+                        if a > 0.0 && a < w && b > 0.0 && b < h && !nums.iter().any(|n| (n.0 - a).hypot(n.1 - b) < 10.0) {
+                            nums.push((a, b));
+                            l.push((a, b, s.suma.to_string(), "num".into()));
+                        }
+                        continue;
+                    }
+                    if fino && !foco && (nombres >= tope || !libre(a, b - 4.0 - self.radio(s.suma), largo(&crudo), 24.0)) {
+                        continue;
+                    }
+                    nombres += 1;
+                    let extra = 4.0 + self.radio(s.suma);
                     if cabe(a, b - extra, largo(&crudo), 24.0) {
                         l.push((a, b - extra, texto, clase.into()));
                     }
@@ -973,7 +1008,7 @@ impl App {
                 for (n, la, lo) in LUGARES {
                     let (x, y) = a_mundo(la, lo);
                     if let Some((a, b, _)) = self.proyecta(vp, x, y, if n == "Giralda" { 108.0 } else if n == "Torre Sevilla" { 186.0 } else { 26.0 }) {
-                        if cabe(a, b, largo(n), 18.0) {
+                        if libre(a, b, largo(n), 18.0) && cabe(a, b, largo(n), 18.0) {
                             l.push((a, b, n.into(), "lugar".into()));
                         }
                     }
@@ -996,7 +1031,7 @@ impl App {
                         r.e.set_class_name(c);
                         r.texto = clave;
                     }
-                    let _ = r.e.style().set_property("transform", &format!("translate({x:.1}px,{y:.1}px) translate(-50%,-100%)"));
+                    let _ = r.e.style().set_property("transform", &format!("translate({x:.1}px,{y:.1}px) translate(-50%,{})", if c == "num" { "-50%" } else { "-100%" }));
                     if !r.visto {
                         let _ = r.e.style().set_property("display", "");
                         r.visto = true;
@@ -1025,7 +1060,7 @@ impl App {
             let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
             // La esfera pesa más que el haz.
             let haz = (x - ax - t * dx).hypot(y - ay - t * dy) * 1.8;
-            let bola = ((x - bx).hypot(y - by) - 4.0 - 2.0 * (g.suma as f64).sqrt()).max(0.0);
+            let bola = (x - bx).hypot(y - by) - self.radio(g.suma);
             let d = haz.min(bola);
             if d < mejor.0 {
                 mejor = (d, Some(i));

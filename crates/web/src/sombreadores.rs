@@ -170,7 +170,7 @@ precision mediump float; void main(){}"#;
 // Haces de luz: un rectángulo que mira a la cámara, de ancho constante en píxeles.
 const HAZ_V: &str = r#"
 layout(location=0) in vec4 a_p; layout(location=1) in vec4 a_c; layout(location=2) in vec2 a_m;
-uniform vec3 u_der,u_arr; uniform int u_tipo; out vec2 v; out vec4 c; out float f;
+uniform vec3 u_der,u_arr; uniform int u_tipo; uniform float u_fino; out vec2 v; out vec4 c; out float f;
 void main(){
   vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); v=vec2(q.x*2.-1.,q.y); c=a_c; f=a_m.y;
   vec3 b=a_p.xyz; vec3 w;
@@ -180,21 +180,22 @@ void main(){
   gl_Position=u_vp*vec4(w,1.); if(u_tipo==1) gl_Position.z-=.0008*gl_Position.w;
 }"#;
 const HAZ_F: &str = r#"
-in vec2 v; in vec4 c; in float f; out vec4 o; uniform int u_tipo; uniform float u_dia;
+in vec2 v; in vec4 c; in float f; out vec4 o; uniform int u_tipo; uniform float u_dia,u_fino;
 void main(){
   vec3 k=c.rgb*c.rgb; float a;
   if(u_tipo==0){
-    float x=v.x*v.x; float nuc=exp(-x*70.), halo=exp(-x*9.)*.30; float sube=.65+.6*pow(.5+.5*sin((v.y*2.2-u_t*.55+f)*6.283),6.);
+    float x=v.x*v.x; float nuc=exp(-x*mix(70.,110.,u_fino)), halo=exp(-x*9.)*.30*(1.-u_fino); float sube=.65+.6*pow(.5+.5*sin((v.y*2.2-u_t*.55+f)*6.283),6.);
     a=(nuc*sube+halo)*(.32+.68*v.y)*smoothstep(0.,.02,v.y);
-    vec3 l=mix(k,vec3(1.),nuc*.16)*1.7; 
+    vec3 l=mix(k,vec3(1.),nuc*.16*(1.-u_fino))*mix(1.7,1.15,u_fino); 
     o=u_dia>.5?vec4(k*.9*min(a*1.1,1.)*c.a,min(a*1.1,1.)*c.a):vec4(l*a*c.a,0.);
   } else if(u_tipo==1){
     float r=length(v)*2.6; if(r>2.6) discard; float d=fwidth(r);
     float bola=smoothstep(1.+d,1.-d,r); float z=sqrt(max(1.-r*r,0.)); vec3 n=vec3(v*2.6,z);
     float l=.55+.6*max(dot(n,normalize(vec3(-.4,.6,.7))),0.); float es=pow(max(dot(n,normalize(vec3(-.35,.5,.8))),0.),30.);
-    vec3 e=(k*l*(u_dia>.5?1.:1.7)+es*.8)*bola; float h=exp(-max(r-1.,0.)*3.2)*(1.-bola)*.55;
-    float an=smoothstep(.1+d,.1,abs(r-1.35-.12*sin(u_t*2.+f*6.)))*f*0.;
-    o=vec4((e+k*h*(u_dia>.5?.4:1.)+k*an)*c.a,max(bola,u_dia>.5?h*.5:0.)*c.a);
+    vec3 e=(k*l*(u_dia>.5?1.:mix(1.7,.95,u_fino))+es*mix(.8,.25,u_fino))*bola; float h=exp(-max(r-1.,0.)*3.2)*(1.-bola)*.55*(1.-u_fino);
+    // De cerca, un borde oscuro separa cada bola de sus vecinas y del fondo.
+    float borde=smoothstep(1.42+d,1.42-d,r)*(1.-bola)*.7*u_fino;
+    o=vec4((e+k*h*(u_dia>.5?.4:1.))*c.a,max(max(bola,borde),u_dia>.5?h*.5:0.)*c.a);
   } else {
     float r=length(v); float d=fwidth(r)*1.3; float on=0.;
     for(int i=0;i<3;i++){ float q=fract(u_t*.28+float(i)/3.); on+=smoothstep(d*1.6+.008,0.,abs(r-q))*(1.-q); }
